@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
+import { ProductPhoto } from "@/components/product-photo";
 
 type Variant = { id: string; label: string; quantity: number };
 type Product = {
@@ -644,14 +645,10 @@ function StepButton({
 function Thumb({ name, imageUrl }: { name: string; imageUrl: string | null }) {
   if (imageUrl) {
     return (
-      // Product images come from arbitrary R2/public URLs (and blob previews);
-      // a plain <img> is intentional here rather than next/image.
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
+      <ProductPhoto
         src={imageUrl}
         alt={name}
-        loading="lazy"
-        decoding="async"
+        size={44}
         className="h-11 w-11 shrink-0 rounded-lg object-cover"
       />
     );

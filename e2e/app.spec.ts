@@ -48,6 +48,10 @@ test.describe.serial("shop inventory", () => {
       .selectOption({ label: `${templateName} (S/M/L)` });
     // Template prefilled three variant rows.
     await expect(page.getByPlaceholder("e.g. M")).toHaveCount(3);
+    // One piece in the first size. Staff only see sizes that are on the shelf,
+    // so a product created entirely empty would be invisible to the editor and
+    // viewer tests below.
+    await page.locator('input[type="number"]').first().fill("1");
     await page.getByRole("button", { name: "Create product" }).click();
     await page.waitForURL("**/dashboard/products");
     await expect(page.getByText(productName)).toBeVisible();
@@ -63,7 +67,8 @@ test.describe.serial("shop inventory", () => {
     const dec = page.getByRole("button", { name: "Decrease" }).first();
     await expect(inc).toBeVisible();
 
-    // The first variant starts at 0; increment twice.
+    // The first variant starts at 1 (the only size staff can see); increment
+    // twice.
     await inc.click();
     await inc.click();
     // Quantity display sits between the two step buttons.
@@ -72,7 +77,7 @@ test.describe.serial("shop inventory", () => {
       .locator("span")
       .filter({ hasText: /^\d+$/ })
       .first();
-    await expect(qty).toHaveText("2");
+    await expect(qty).toHaveText("3");
 
     // Persist across a full reload.
     await page.reload();
@@ -83,7 +88,7 @@ test.describe.serial("shop inventory", () => {
         .locator("span")
         .filter({ hasText: /^\d+$/ })
         .first(),
-    ).toHaveText("2");
+    ).toHaveText("3");
   });
 
   test("viewer sees quantities but no +/- controls", async ({ page }) => {
@@ -103,6 +108,30 @@ test.describe.serial("shop inventory", () => {
   test("viewer is redirected away from the dashboard", async ({ page }) => {
     await login(page, "viewer");
     await page.goto("/dashboard");
+    await expect(page).toHaveURL(/\/$/);
+  });
+});
+
+// There is no request gate (Next proxy) in front of the app: each page, server
+// action and API route checks access itself. These pin that down.
+test.describe("access is checked by every route", () => {
+  test("anonymous visitors are sent to sign in", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login(\?|$)/);
+    await page.goto("/dashboard/products");
+    await expect(page).toHaveURL(/\/login(\?|$)/);
+  });
+
+  test("anonymous API calls are refused with 401", async ({ request }) => {
+    const res = await request.post("/api/variants/does-not-exist/adjust", {
+      data: { delta: 1 },
+    });
+    expect(res.status()).toBe(401);
+  });
+
+  test("viewer cannot open a dashboard page directly", async ({ page }) => {
+    await login(page, "viewer");
+    await page.goto("/dashboard/products");
     await expect(page).toHaveURL(/\/$/);
   });
 });

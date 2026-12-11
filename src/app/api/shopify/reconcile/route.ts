@@ -4,9 +4,9 @@ import { recordReconcileRun } from "@/lib/shopify/reconcile";
 
 // Nightly drift check, invoked by the Vercel cron in vercel.json.
 //
-// Vercel sends CRON_SECRET as a bearer token, which is what authorises this —
-// src/proxy.ts lets the path through because a cron has no session cookie, the
-// same reason the webhook is exempt.
+// Vercel sends CRON_SECRET as a bearer token, which is what authorises this: a
+// cron has no session cookie, the same reason the webhook relies on a
+// signature instead.
 //
 // Read-only, so the fact that cron delivery may fire twice or not at all costs
 // nothing: a duplicate run records a second identical comparison, and a missed

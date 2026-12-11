@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/rbac";
 import { Card, EmptyState, PageHeader, btnPrimary, btnSecondary } from "@/components/ui";
 import { DeleteButton } from "@/components/delete-button";
 import { deleteProduct } from "@/lib/actions/products";
@@ -7,6 +8,8 @@ import { deleteProduct } from "@/lib/actions/products";
 export const metadata = { title: "Products · Dashboard" };
 
 export default async function ProductsPage() {
+  await requireRole(["ADMIN"]);
+
   const products = await prisma.product.findMany({
     where: { scheduled: false },
     orderBy: { createdAt: "desc" },

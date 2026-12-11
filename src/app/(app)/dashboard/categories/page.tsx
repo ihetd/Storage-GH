@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/rbac";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { CategoryCreateForm, CategoryRow } from "./category-forms";
 
 export const metadata = { title: "Categories · Dashboard" };
 
 export default async function CategoriesPage() {
+  await requireRole(["ADMIN"]);
+
   const categories = await prisma.category.findMany({
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     include: { _count: { select: { products: true } } },

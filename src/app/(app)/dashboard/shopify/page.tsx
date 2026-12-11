@@ -27,26 +27,32 @@ export default async function ShopifyPage() {
     );
   }
 
-  const products = await prisma.product.findMany({
-    // Nothing that has not arrived can be sold, so it has no business being
-    // linked to a Shopify product or pushed there as available.
-    where: { scheduled: false },
-    orderBy: [{ name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      shopifyProductId: true,
-      shopifyOptionValue: true,
-      variants: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true } },
-    },
-  });
+  // The two reads are independent, so the stock query runs while the (much
+  // slower) Shopify call is in flight instead of before it.
+  const [products, shopify] = await Promise.all([
+    prisma.product.findMany({
+      // Nothing that has not arrived can be sold, so it has no business being
+      // linked to a Shopify product or pushed there as available.
+      where: { scheduled: false },
+      orderBy: [{ name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        shopifyProductId: true,
+        shopifyOptionValue: true,
+        variants: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true } },
+      },
+    }),
+    fetchShopifyGroups().then(
+      (groups) => ({ ok: true as const, groups }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
+  ]);
 
-  let groups: ShopifyGroup[];
-  try {
-    groups = await fetchShopifyGroups();
-  } catch (e) {
+  if (!shopify.ok) {
     // Shopify being unreachable must not take the page down — an admin needs to
     // see why rather than an error boundary.
+    const e = shopify.error;
     return (
       <div>
         <PageHeader title="Shopify" description="Link each Shopify product to its stock." />
@@ -56,6 +62,7 @@ export default async function ShopifyPage() {
       </div>
     );
   }
+  const groups: ShopifyGroup[] = shopify.groups;
 
   const linkedProductFor = (g: ShopifyGroup) =>
     products.find(

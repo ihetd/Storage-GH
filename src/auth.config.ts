@@ -1,9 +1,10 @@
 import type { NextAuthConfig } from "next-auth";
 import type { Role } from "@/lib/roles";
 
-// Edge-safe base config: NO Node-only imports (no Prisma, no bcrypt) so it can
-// be bundled into middleware. The Credentials provider (which needs Prisma +
-// bcrypt) is added only in the full `auth.ts` used by the Node runtime.
+// Base config with no Node-only imports (no Prisma, no bcrypt); `auth.ts` adds
+// the Credentials provider that needs them. Kept apart so a request gate (a
+// Next proxy) could import this without pulling in the database. There is no
+// such gate today: access is checked where data is read (see lib/rbac.ts).
 export const authConfig = {
   pages: {
     signIn: "/login",
@@ -20,8 +21,8 @@ export const authConfig = {
       }
       return token;
     },
-    // Expose them on the session object (available in RSC, route handlers, and
-    // as `req.auth` inside middleware).
+    // Expose them on the session object (available in server components,
+    // server actions and route handlers).
     session({ session, token }) {
       if (session.user) {
         session.user.id = token.id as string;
