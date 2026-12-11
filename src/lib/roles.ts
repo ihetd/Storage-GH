@@ -1,6 +1,5 @@
 // Role constants + helpers shared by client and server. Kept dependency-free
-// (no Prisma/Node imports) so it is safe to import from edge middleware and
-// client components alike.
+// (no Prisma/Node imports) so client components can import it too.
 
 export type Role = "ADMIN" | "EDITOR" | "VIEWER";
 

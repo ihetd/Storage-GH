@@ -12,11 +12,18 @@ dashboard; employees use the main screen to check and adjust stock day to day.
 | `EDITOR` | Main site; adjust stock with the +/- buttons.                  |
 | `VIEWER` | Main site; read-only stock (no +/- buttons).                   |
 
-Access is enforced in two layers: an edge **proxy** (`src/proxy.ts`) redirects
-anonymous users to `/login` and non-admins away from `/dashboard`, and every
-page/API mutation re-checks authoritatively via `src/lib/rbac.ts`. The
-stock-adjust and presign APIs reject the wrong role with `403` even though the
-UI already hides those controls.
+Access is checked where data is read: every page, server action and API route
+calls a helper from `src/lib/rbac.ts` first, which re-reads the user's role and
+active flag from the database. Anonymous users land on `/login`, non-admins are
+sent away from `/dashboard`. The stock-adjust and presign APIs reject the wrong
+role with `403` even though the UI already hides those controls.
+
+There is deliberately no request gate (a Next `proxy`) in front of that. On
+Vercel it ran as a separate function, so it added a hop to every request and a
+second cold start to the first one after a quiet spell, while only repeating
+checks that already happen. Dashboard pages check the role themselves rather
+than relying on the dashboard layout, because Next does not re-run a layout on
+in-app navigation.
 
 ## Stack
 
@@ -122,8 +129,9 @@ to R2 with a presigned URL.
 
 ## Notes
 
-- `src/proxy.ts` uses Next 16's `proxy` file convention (the renamed
-  `middleware`).
-- Auth config is split: `src/auth.config.ts` is edge-safe (imported by the
-  proxy); `src/auth.ts` adds the Prisma/bcrypt credentials provider for the
-  Node runtime.
+- There is no `src/proxy.ts` on purpose; see the access notes above.
+- Auth config is split: `src/auth.config.ts` holds the callbacks with no
+  Node-only imports; `src/auth.ts` adds the Prisma/bcrypt credentials provider.
+- Product photos go through Next's image optimizer, but only from the R2
+  bucket's `products/` prefix (`R2_PUBLIC_BASE_URL`, read at build time). Any
+  other image URL is shown as-is.

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
 import { btnPrimary, Card, EmptyState, PageHeader } from "@/components/ui";
 import { DeleteButton } from "@/components/delete-button";
+import { ProductPhoto } from "@/components/product-photo";
 import { deleteProduct } from "@/lib/actions/products";
 import { ReceiveProductButton } from "./receive-button";
 
@@ -60,17 +61,14 @@ export default async function ScheduledPage() {
                       Scheduled items often arrive from a supplier sheet with a
                       photo and a placeholder name, so the picture is how the
                       owner recognises them: it leads, and it is bigger than the
-                      stock grid's thumbnail. Same plain <img> as the grid: the
-                      URL is an R2 public address, not something next/image
-                      needs to optimise.
+                      stock grid's thumbnail. Resized like the grid's (see
+                      ProductPhoto) so a long supplier order stays light.
                     */}
                     {product.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <ProductPhoto
                         src={product.imageUrl}
                         alt=""
-                        loading="lazy"
-                        decoding="async"
+                        size={96}
                         className="h-24 w-24 shrink-0 rounded-lg object-cover"
                       />
                     ) : (

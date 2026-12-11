@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/rbac";
 import { Card, PageHeader } from "@/components/ui";
 import { ProductForm } from "../../product-form";
 
@@ -10,6 +11,8 @@ export default async function EditProductPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  await requireRole(["ADMIN"]);
+
   const { id } = await params;
 
   const [product, categories, templates] = await Promise.all([

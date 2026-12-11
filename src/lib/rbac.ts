@@ -17,8 +17,8 @@ export type SessionUser = {
 // Authoritative current-user lookup. The JWT only proves identity; role and
 // active status are re-read from the DB so that deactivating an employee or
 // changing their role takes effect immediately instead of when the token
-// expires. (The edge proxy still uses the JWT alone — it's just the coarse
-// first gate.)
+// expires. Nothing sits in front of these helpers: every page, server action
+// and API route calls one before it reads data.
 //
 // Wrapped in React `cache()` so that a single request/render that touches this
 // through the layout, the page, and nested requireRole calls pays for the

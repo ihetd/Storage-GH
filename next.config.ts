@@ -11,8 +11,25 @@ const lanOrigins = Object.values(networkInterfaces())
   .filter((n) => n && n.family === "IPv4" && !n.internal)
   .map((n) => n!.address);
 
+// Product photos live in one public R2 bucket under products/. That exact
+// prefix, and nothing else, may go through the image optimizer: an open pattern
+// would let anyone resize arbitrary images on this project's quota. The
+// allow-list and the component that decides whether to ask the optimizer
+// (components/product-photo.tsx) both come from this one build-time value.
+const photoBase = (process.env.R2_PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   allowedDevOrigins: lanOrigins,
+  env: {
+    PRODUCT_PHOTO_PREFIX: photoBase ? `${photoBase}/products/` : "",
+  },
+  images: {
+    remotePatterns: photoBase ? [new URL(`${photoBase}/products/**`)] : [],
+    // Upload keys are random per file, so the bytes behind a photo URL never
+    // change: keep each resized copy for a month instead of remaking it every
+    // 4 hours (the default).
+    minimumCacheTTL: 2678400,
+  },
   experimental: {
     // Imports carry pasted product photos; the default 1 MB action body would
     // reject a sheet with a handful of them. Vercel's own ceiling is 4.5 MB.

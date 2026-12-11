@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/rbac";
 import type { Drift } from "@/lib/shopify/reconcile";
 import { FixDriftButton } from "./fix-drift-button";
 import { Card, PageHeader } from "@/components/ui";
@@ -35,6 +36,8 @@ function actorOf(a: {
 }
 
 export default async function DashboardOverview() {
+  await requireRole(["ADMIN"]);
+
   const [products, categories, templates, employees, recent, lowStock, lastCheck] =
     await Promise.all([
       prisma.product.count({ where: { scheduled: false } }),

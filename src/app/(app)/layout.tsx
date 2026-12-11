@@ -1,9 +1,10 @@
 import { requireUser } from "@/lib/rbac";
 import { Nav } from "@/components/nav";
 
-// Every page in this group requires an authenticated user. Middleware already
-// redirects anonymous requests, but we re-check here (authoritative) and to get
-// the user for the nav.
+// Every page in this group requires a signed-in, active user: this sends anyone
+// else to /login and gets the user for the nav. Each page and server action
+// still checks for itself (lib/rbac.ts), because on in-app navigation Next
+// re-renders the page without re-running this layout.
 export default async function AppLayout({
   children,
 }: {

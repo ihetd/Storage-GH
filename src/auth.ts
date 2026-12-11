@@ -10,9 +10,8 @@ const credentialsSchema = z.object({
   password: z.string().min(1),
 });
 
-// Full config used by the Node runtime (API route + server helpers). Adds the
-// Credentials provider, which uses Prisma + bcrypt and therefore must not be
-// bundled into edge middleware.
+// Full config used on the server (API route + server helpers). Adds the
+// Credentials provider, which uses Prisma + bcrypt.
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   providers: [

@@ -9,8 +9,8 @@ import { isHandledTopic, verifyWebhookSignature } from "@/lib/shopify/webhook";
 
 // Shopify order webhooks.
 //
-// Unauthenticated by design — Shopify has no session — so src/proxy.ts lets
-// this path through and the HMAC signature is the gate instead.
+// Unauthenticated by design — Shopify has no session — so the HMAC signature
+// is the gate instead.
 //
 // The work is done before responding rather than in after(). Shopify allows
 // five seconds and a cold start can eat into that, but a timeout is the safe

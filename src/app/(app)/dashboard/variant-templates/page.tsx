@@ -1,10 +1,13 @@
 import { prisma } from "@/lib/prisma";
+import { requireRole } from "@/lib/rbac";
 import { Card, EmptyState, PageHeader } from "@/components/ui";
 import { TemplateCreateForm, TemplateRow } from "./template-forms";
 
 export const metadata = { title: "Variant templates · Dashboard" };
 
 export default async function VariantTemplatesPage() {
+  await requireRole(["ADMIN"]);
+
   const templates = await prisma.variantTemplate.findMany({
     orderBy: { name: "asc" },
   });
