@@ -1,7 +1,7 @@
 // GymHood Storage service worker: lets the app open without internet and show
 // the last pages it saw. Changes (stock +/-, money, edits) still need internet:
 // POST requests and API calls are never cached or replayed.
-const VERSION = "v2";
+const VERSION = "v3";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 
