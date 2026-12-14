@@ -160,7 +160,7 @@ test.describe.serial("money section", () => {
     const inForm = page.locator("form", { has: page.getByRole("button", { name: "Add money in" }) });
     await inForm.getByPlaceholder("0").fill("250000");
     await inForm.getByRole("button", { name: "بيع" }).click();
-    await inForm.locator('input[name="note"]').fill(note);
+    await inForm.locator('textarea[name="note"]').fill(note);
     await inForm.getByRole("button", { name: "Add money in" }).click();
     await expect(page.getByText(note)).toBeVisible();
 
@@ -182,7 +182,7 @@ test.describe.serial("money section", () => {
     await outForm.getByPlaceholder("0").fill("30000");
     await outForm.getByRole("button", { name: "مواد" }).click();
     await outForm.getByRole("button", { name: "حسن", exact: true }).click();
-    await outForm.locator('input[name="note"]').fill(tag);
+    await outForm.locator('textarea[name="note"]').fill(tag);
     await outForm.getByRole("button", { name: "Add money out" }).click();
     const card = page.getByTestId("owed-حسن");
     await expect(card.getByText(tag)).toBeVisible();
@@ -275,4 +275,25 @@ test("staff don't get the Rename button", async ({ page }) => {
   await login(page, "editor");
   await page.locator("button[aria-expanded]").first().click();
   await expect(page.getByRole("button", { name: "Rename" })).toHaveCount(0);
+});
+
+test("phone: bottom tab bar switches pages and a long debt note shows in full", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "admingg");
+  const bar = page.locator("nav.fixed");
+  await bar.getByRole("link", { name: "Money" }).click();
+  await expect(page).toHaveURL(/\/money$/);
+  const note = `ملاحظة طويلة ${Date.now()} ` + "تفاصيل الدين ".repeat(12);
+  const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
+  await outForm.getByPlaceholder("0").fill("5000");
+  await outForm.getByRole("button", { name: "مواد" }).click();
+  await outForm.getByRole("button", { name: "حسن", exact: true }).click();
+  await outForm.locator('textarea[name="note"]').fill(note);
+  await outForm.getByRole("button", { name: "Add money out" }).click();
+  const p = page.getByTestId("owed-حسن").getByText(note.trim());
+  await expect(p).toBeVisible();
+  // shown in full: the text box is not clipped
+  expect(await p.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await bar.getByRole("link", { name: "Stock" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });

@@ -23,7 +23,7 @@ export function Offline() {
 
   if (online) return null;
   return (
-    <div role="status" className="sticky top-0 z-30 bg-warn-ink px-4 py-2 text-center text-xs font-medium text-warn ring-1 ring-warn-edge">
+    <div role="status" className="sticky top-0 z-30 bg-warn-ink px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 text-center text-xs font-medium text-warn ring-1 ring-warn-edge">
       No internet. Showing the last saved data; changes need a connection.
     </div>
   );
