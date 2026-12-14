@@ -67,16 +67,19 @@ export default async function MoneyPage({
       _sum: { amount: true },
     }),
     // A partner's expense leaves the cash on the day he is paid back.
-    prisma.moneyEntry.aggregate({
-      where: { ...live, paidBy: { not: null }, repaidAt: since ?? { not: null } },
+    // Repayments to partners leave the cash on their own day.
+    prisma.moneyRepayment.aggregate({
+      where: { entry: live, ...(since ? { date: since } : {}) },
       _sum: { amount: true },
     }),
     prisma.moneyEntry.findMany({
       where: { ...live, paidBy: { not: null }, repaidAt: null },
       orderBy: { date: "asc" },
+      include: { repayments: { select: { amount: true } } },
     }),
-    prisma.moneyEntry.findMany({
-      where: { ...live, paidBy: { not: null }, repaidAt: { gte: from, lt: to } },
+    prisma.moneyRepayment.findMany({
+      where: { entry: live, date: { gte: from, lt: to } },
+      include: { entry: { select: { category: true } } },
     }),
     prisma.moneyEntry.findMany({
       where: { ...live, date: { gte: from, lt: to } },
@@ -91,18 +94,22 @@ export default async function MoneyPage({
   const balance =
     (settings?.openingBalance ?? 0) + sumOf("IN") - sumOf("OUT") - (repaidSum._sum.amount ?? 0);
 
-  const owed = PARTNERS.map((name) => ({
-    name,
-    total: owedList.filter((e) => e.paidBy === name).reduce((a, e) => a + e.amount, 0),
-    entries: owedList.filter((e) => e.paidBy === name),
-  })).filter((o) => o.total > 0);
+  // What is still owed on each expense = its amount minus repayments so far.
+  const owedRows = owedList.map((e) => ({
+    ...e,
+    left: e.amount - e.repayments.reduce((a, r) => a + r.amount, 0),
+  }));
+  const owed = PARTNERS.map((name) => {
+    const rows = owedRows.filter((e) => e.paidBy === name && e.left > 0);
+    return { name, total: rows.reduce((a, e) => a + e.left, 0), entries: rows };
+  }).filter((o) => o.total > 0);
 
   const monthIn = entries.filter((e) => e.direction === "IN").reduce((a, e) => a + e.amount, 0);
   // Month out = shop-paid entries dated this month + partner entries repaid
   // this month (the Tshabuk rule). Category totals use the same rows.
   const outRows = [
     ...entries.filter((e) => e.direction === "OUT" && !e.paidBy),
-    ...repaidInMonth,
+    ...repaidInMonth.map((r) => ({ direction: "OUT" as const, amount: r.amount, category: r.entry.category })),
   ];
   const monthOut = outRows.reduce((a, e) => a + e.amount, 0);
 
@@ -148,12 +155,17 @@ export default async function MoneyPage({
           </div>
           <ul className="mt-3 divide-y divide-edge/60 text-sm">
             {o.entries.map((e) => (
-              <li key={e.id} className="flex items-center gap-3 py-2">
+              <li key={e.id} className="flex flex-wrap items-center gap-3 py-2">
                 <span dir="auto" className="min-w-0 flex-1 truncate text-cream/80">
                   {e.category}{e.note ? ` · ${e.note}` : ""} <span className="text-cream/50">{dayKey(e.date)}</span>
                 </span>
-                <span className="tabular-nums text-cream/80">{formatIQD(e.amount)}</span>
-                <RepayButton id={e.id} />
+                <span className="text-right tabular-nums text-cream/80">
+                  {formatIQD(e.left)}
+                  {e.left !== e.amount ? (
+                    <span className="block text-[11px] text-cream/50">من {formatIQD(e.amount)}</span>
+                  ) : null}
+                </span>
+                <RepayButton id={e.id} left={e.left} />
               </li>
             ))}
           </ul>

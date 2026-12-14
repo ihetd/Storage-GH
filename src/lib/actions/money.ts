@@ -56,6 +56,9 @@ export async function saveMoneyEntry(formData: FormData): Promise<FormState> {
   const clearRepaid = data.paidBy === null ? { repaidAt: null } : {};
 
   const id = String(formData.get("id") || "");
+  if (id && data.paidBy === null) {
+    await prisma.moneyRepayment.deleteMany({ where: { entryId: id } });
+  }
   if (id) {
     const { count } = await prisma.moneyEntry.updateMany({
       where: { id, deletedAt: null },
@@ -107,13 +110,33 @@ export async function saveOpeningBalance(formData: FormData): Promise<FormState>
   return { ok: true };
 }
 
-// The shop paid a partner back: from this day the expense counts in the balance.
-export async function markRepaid(id: string): Promise<ActionResult> {
+// The shop paid a partner back for one expense: all of what is left, or part
+// of it. Each repayment leaves the cash on its own day; when the total reaches
+// the expense, the entry is marked fully repaid.
+export async function repayPartner(id: string, rawAmount?: string): Promise<ActionResult> {
   await requireMoneyAccess();
-  await prisma.moneyEntry.updateMany({
+  const entry = await prisma.moneyEntry.findFirst({
     where: { id, deletedAt: null, paidBy: { not: null }, repaidAt: null },
-    data: { repaidAt: new Date(`${todayBaghdad()}T00:00:00.000Z`) },
+    select: { amount: true, repayments: { select: { amount: true } } },
   });
+  if (!entry) return { error: "Already paid back" };
+  const left = entry.amount - entry.repayments.reduce((s, r) => s + r.amount, 0);
+
+  let amount = left;
+  if (rawAmount !== undefined) {
+    const parsed = amountSchema.safeParse(digitsOnly(rawAmount));
+    if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid amount" };
+    if (parsed.data > left) return { error: `Only ${left.toLocaleString("en-US")} is left` };
+    amount = parsed.data;
+  }
+
+  const today = new Date(`${todayBaghdad()}T00:00:00.000Z`);
+  await prisma.$transaction([
+    prisma.moneyRepayment.create({ data: { entryId: id, amount, date: today } }),
+    ...(amount === left
+      ? [prisma.moneyEntry.update({ where: { id }, data: { repaidAt: today } })]
+      : []),
+  ]);
   revalidate();
   return {};
 }
