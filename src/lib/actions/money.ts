@@ -1,0 +1,116 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireMoneyAccess } from "@/lib/rbac";
+import { PARTNERS, parseDay, todayBaghdad } from "@/lib/money";
+import type { ActionResult, FormState } from "./types";
+
+const amountSchema = z.coerce
+  .number({ message: "Enter an amount" })
+  .int("Whole dinars only")
+  .positive("Amount must be more than 0")
+  .max(2_000_000_000, "Amount is too large");
+
+const entrySchema = z.object({
+  direction: z.enum(["IN", "OUT"]),
+  // Typed with thousands commas on the phone; strip them before parsing.
+  amount: z.preprocess((v) => String(v ?? "").replace(/[,\s]/g, ""), amountSchema),
+  category: z.string().trim().min(1, "Pick or type a category").max(40),
+  note: z.string().trim().max(300).optional(),
+  date: z.string(),
+  paidBy: z.enum(PARTNERS).optional(),
+});
+
+function revalidate() {
+  revalidatePath("/money");
+}
+
+export async function saveMoneyEntry(formData: FormData): Promise<FormState> {
+  const me = await requireMoneyAccess();
+
+  const parsed = entrySchema.safeParse({
+    direction: formData.get("direction"),
+    amount: formData.get("amount"),
+    category: formData.get("category"),
+    note: formData.get("note") || undefined,
+    date: formData.get("date"),
+    paidBy: formData.get("paidBy") || undefined,
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+  const date = parseDay(parsed.data.date);
+  if (!date) return { error: "Pick a date" };
+
+  const data = {
+    direction: parsed.data.direction,
+    amount: parsed.data.amount,
+    category: parsed.data.category,
+    note: parsed.data.note || null,
+    date,
+    // Only money out can be paid by a partner.
+    paidBy: parsed.data.direction === "OUT" ? (parsed.data.paidBy ?? null) : null,
+  };
+  const clearRepaid = data.paidBy === null ? { repaidAt: null } : {};
+
+  const id = String(formData.get("id") || "");
+  if (id) {
+    const { count } = await prisma.moneyEntry.updateMany({
+      where: { id, deletedAt: null },
+      data: { ...data, ...clearRepaid },
+    });
+    if (count === 0) return { error: "Entry not found" };
+  } else {
+    await prisma.moneyEntry.create({ data: { ...data, createdById: me.id } });
+  }
+
+  revalidate();
+  return { ok: true };
+}
+
+// Hidden, not erased, so a mistake can be recovered from the database.
+export async function deleteMoneyEntry(id: string): Promise<ActionResult> {
+  await requireMoneyAccess();
+  await prisma.moneyEntry.updateMany({
+    where: { id, deletedAt: null },
+    data: { deletedAt: new Date() },
+  });
+  revalidate();
+  return {};
+}
+
+export async function saveOpeningBalance(formData: FormData): Promise<FormState> {
+  await requireMoneyAccess();
+
+  const amount = amountSchema
+    .or(z.literal(0))
+    .safeParse(String(formData.get("openingBalance") ?? "").replace(/[,\s]/g, "") || 0);
+  if (!amount.success) {
+    return { error: amount.error.issues[0]?.message ?? "Invalid amount" };
+  }
+  const rawDate = String(formData.get("openingDate") || "");
+  const openingDate = rawDate ? parseDay(rawDate) : null;
+  if (rawDate && !openingDate) return { error: "Pick a valid date" };
+
+  await prisma.moneySettings.upsert({
+    where: { id: "main" },
+    create: { id: "main", openingBalance: amount.data, openingDate },
+    update: { openingBalance: amount.data, openingDate },
+  });
+
+  revalidate();
+  return { ok: true };
+}
+
+// The shop paid a partner back: from this day the expense counts in the balance.
+export async function markRepaid(id: string): Promise<ActionResult> {
+  await requireMoneyAccess();
+  await prisma.moneyEntry.updateMany({
+    where: { id, deletedAt: null, paidBy: { not: null }, repaidAt: null },
+    data: { repaidAt: new Date(`${todayBaghdad()}T00:00:00.000Z`) },
+  });
+  revalidate();
+  return {};
+}

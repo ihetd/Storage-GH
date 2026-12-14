@@ -9,6 +9,8 @@ export const metadata = { title: "Employees · Dashboard" };
 export default async function EmployeesPage() {
   const me = await requireRole(["ADMIN"]);
   const employees = await prisma.user.findMany({
+    // Accounts with Money access are invisible to admins without it.
+    where: me.moneyAccess ? undefined : { moneyAccess: false },
     orderBy: [{ active: "desc" }, { name: "asc" }],
   });
 

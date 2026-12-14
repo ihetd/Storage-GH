@@ -135,3 +135,59 @@ test.describe("access is checked by every route", () => {
     await expect(page).toHaveURL(/\/$/);
   });
 });
+
+// Money is for the admingg account only (moneyAccess), not every admin.
+test.describe.serial("money section", () => {
+  const note = `E2E note ${Date.now().toString().slice(-6)}`;
+
+  test("an ordinary admin cannot see or open Money", async ({ page }) => {
+    await login(page, "admin");
+    await expect(page.getByRole("link", { name: "Money" })).toHaveCount(0);
+    await page.goto("/money");
+    await expect(page).toHaveURL(/\/$/);
+    await page.goto("/dashboard/employees");
+    await expect(page.getByText("admingg")).toHaveCount(0);
+  });
+
+  test("admingg records money in and out and the balance follows", async ({ page }) => {
+    await login(page, "admingg");
+    await page.getByRole("link", { name: "Money" }).click();
+    await expect(page.getByRole("heading", { name: "Money", exact: true })).toBeVisible();
+    const balanceText = async () =>
+      Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
+    const before = await balanceText();
+
+    const inForm = page.locator("form", { has: page.getByRole("button", { name: "Add money in" }) });
+    await inForm.getByPlaceholder("0").fill("250000");
+    await inForm.getByRole("button", { name: "بيع" }).click();
+    await inForm.locator('input[name="note"]').fill(note);
+    await inForm.getByRole("button", { name: "Add money in" }).click();
+    await expect(page.getByText(note)).toBeVisible();
+
+    const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
+    await outForm.getByPlaceholder("0").fill("50,000");
+    await outForm.getByRole("button", { name: "توصيل" }).click();
+    await outForm.getByRole("button", { name: "Add money out" }).click();
+
+    await expect.poll(balanceText).toBe(before + 200000);
+  });
+
+  test("a partner-paid expense shows under يطلب and leaves the cash only when repaid", async ({ page }) => {
+    await login(page, "admingg");
+    await page.goto("/money");
+    const bal = async () => Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
+    const before = await bal();
+    const tag = `P${Date.now().toString().slice(-6)}`;
+    const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
+    await outForm.getByPlaceholder("0").fill("30000");
+    await outForm.getByRole("button", { name: "مواد" }).click();
+    await outForm.getByRole("button", { name: "حسن", exact: true }).click();
+    await outForm.locator('input[name="note"]').fill(tag);
+    await outForm.getByRole("button", { name: "Add money out" }).click();
+    const card = page.getByTestId("owed-حسن");
+    await expect(card.getByText(tag)).toBeVisible();
+    expect(await bal()).toBe(before);
+    await card.locator("li", { hasText: tag }).getByRole("button", { name: "تم التسديد" }).click();
+    await expect.poll(bal).toBe(before - 30000);
+  });
+});

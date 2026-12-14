@@ -40,10 +40,14 @@ model User {
   passwordHash String
   role         Role     @default(VIEWER)
   active       Boolean  @default(true)
+  // Sees the Money section. Granted only by a database migration, never from
+  // the app, so an ordinary admin cannot give it to themselves.
+  moneyAccess  Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  adjustments StockAdjustment[]
+  adjustments  StockAdjustment[]
+  moneyEntries MoneyEntry[]
 }
 
 model Category {
@@ -194,4 +198,40 @@ model ReconcileRun {
   error   String?
 
   @@index([ranAt])
+}
+
+enum MoneyDirection {
+  IN
+  OUT
+}
+
+// One movement of cash (Iraqi dinars, whole numbers). Deleting hides the row
+// (deletedAt) so a mistake can be recovered.
+model MoneyEntry {
+  id          String         @id @default(cuid())
+  direction   MoneyDirection
+  amount      Int
+  category    String
+  note        String?
+  date        DateTime       @db.Date
+  createdById String
+  createdBy   User           @relation(fields: [createdById], references: [id])
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  deletedAt   DateTime?
+  // Money out paid from a partner's own pocket ("حسين" / "حسن"); null = the
+  // shop's cash. Not in the balance until repaidAt, and then counted on that day.
+  paidBy      String?
+  repaidAt    DateTime?      @db.Date
+
+  @@index([date])
+}
+
+// Single row (id "main"): the cash counted on openingDate. Entries dated
+// before it are listed but do not move the balance.
+model MoneySettings {
+  id             String    @id @default("main")
+  openingBalance Int       @default(0)
+  openingDate    DateTime? @db.Date
+  updatedAt      DateTime  @updatedAt
 }
