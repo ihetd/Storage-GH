@@ -26,6 +26,15 @@ export function Nav({ user }: { user: SessionUser }) {
               Dashboard
             </Link>
           ) : null}
+          {user.moneyAccess ? (
+            <Link
+              href="/money"
+              prefetch={true}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-cream/70 hover:bg-raised hover:text-cream"
+            >
+              Money
+            </Link>
+          ) : null}
         </nav>
 
         <div className="flex items-center gap-3">

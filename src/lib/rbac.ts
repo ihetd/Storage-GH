@@ -10,6 +10,8 @@ export type SessionUser = {
   username: string;
   name?: string | null;
   role: Role;
+  /** Sees the Money section (the admingg account). */
+  moneyAccess: boolean;
 };
 
 // --- Page helpers (redirect on failure) -----------------------------------
@@ -30,7 +32,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Ses
 
   const user = await prisma.user.findUnique({
     where: { id },
-    select: { id: true, username: true, name: true, role: true, active: true },
+    select: { id: true, username: true, name: true, role: true, active: true, moneyAccess: true },
   });
   if (!user || !user.active) return null;
 
@@ -39,6 +41,7 @@ export const getCurrentUser = cache(async function getCurrentUser(): Promise<Ses
     username: user.username,
     name: user.name,
     role: user.role as Role,
+    moneyAccess: user.moneyAccess,
   };
 });
 
@@ -53,6 +56,13 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requireRole(roles: Role[]): Promise<SessionUser> {
   const user = await requireUser();
   if (!roles.includes(user.role)) redirect("/");
+  return user;
+}
+
+// Money section: only accounts granted moneyAccess (not every admin).
+export async function requireMoneyAccess(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!user.moneyAccess) redirect("/");
   return user;
 }
 

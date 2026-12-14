@@ -20,6 +20,20 @@ const baseSchema = z.object({
   active: z.boolean(),
 });
 
+// An account with Money access can only be changed by another such account.
+// Otherwise an ordinary admin could reset its password and sign in as it.
+async function isProtectedFrom(
+  me: { moneyAccess: boolean },
+  targetId: string,
+): Promise<boolean> {
+  if (me.moneyAccess) return false;
+  const target = await prisma.user.findUnique({
+    where: { id: targetId },
+    select: { moneyAccess: true },
+  });
+  return target?.moneyAccess === true;
+}
+
 function revalidate() {
   revalidatePath("/dashboard/employees");
 }
@@ -80,10 +94,11 @@ export async function createEmployee(
 export async function updateEmployee(
   formData: FormData,
 ): Promise<FormState> {
-  await requireRole(["ADMIN"]);
+  const me = await requireRole(["ADMIN"]);
 
   const id = String(formData.get("id") || "");
   if (!id) return { error: "Missing id" };
+  if (await isProtectedFrom(me, id)) return { error: "Not allowed." };
 
   const parsed = baseSchema
     .extend({
@@ -141,6 +156,7 @@ export async function deleteEmployee(id: string): Promise<ActionResult> {
   if (id === me.id) {
     return { error: "You can't delete your own account." };
   }
+  if (await isProtectedFrom(me, id)) return { error: "Not allowed." };
   if (await wouldRemoveLastAdmin(id, "VIEWER", false)) {
     return { error: "You can't delete the last active admin." };
   }
