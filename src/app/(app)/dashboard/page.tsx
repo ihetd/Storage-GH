@@ -1,8 +1,6 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
-import type { Drift } from "@/lib/shopify/reconcile";
-import { FixDriftButton } from "./fix-drift-button";
 import { Card, PageHeader } from "@/components/ui";
 
 export const metadata = { title: "Dashboard" };
@@ -17,14 +15,16 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 
-// Who to credit for a stock change. Shopify-driven adjustments have no human
-// author — userId is null for them — so the source names itself instead of the
-// row rendering a blank.
+// Who to credit for a stock change that no signed-in person made (userId is
+// null): the source names itself instead of the row rendering a blank. The
+// first three are history from the old online store.
 const SOURCE_ACTORS: Record<string, string> = {
-  SHOPIFY_ORDER: "Shopify order",
-  SHOPIFY_CANCEL: "Shopify cancellation",
-  SHOPIFY_REFUND: "Shopify refund",
+  SHOPIFY_ORDER: "Old store order",
+  SHOPIFY_CANCEL: "Old store cancellation",
+  SHOPIFY_REFUND: "Old store refund",
   RECONCILE: "Stock reconcile",
+  STORE_ORDER: "Store order",
+  STORE_RETURN: "Store order cancelled or returned",
 };
 
 function actorOf(a: {
@@ -38,7 +38,7 @@ function actorOf(a: {
 export default async function DashboardOverview() {
   await requireRole(["ADMIN"]);
 
-  const [products, categories, templates, employees, recent, lowStock, lastCheck] =
+  const [products, categories, templates, employees, recent, lowStock] =
     await Promise.all([
       prisma.product.count({ where: { scheduled: false } }),
       prisma.category.count(),
@@ -67,7 +67,6 @@ export default async function DashboardOverview() {
           product: { select: { id: true, name: true } },
         },
       }),
-      prisma.reconcileRun.findFirst({ orderBy: { ranAt: "desc" } }),
     ]);
 
   const cards = [
@@ -99,55 +98,6 @@ export default async function DashboardOverview() {
           </Link>
         ))}
       </div>
-
-      {/*
-        A clean check says so, quietly. Reporting only problems would leave no
-        way to tell "everything agrees" from "the job never ran", and a safety
-        net nobody can see working is one nobody trusts.
-      */}
-      {lastCheck && !lastCheck.error && lastCheck.drifted === 0 && lastCheck.missing === 0 && (
-        <p className="mt-6 text-xs text-cream/60">
-          Shopify and stock agreed on all {lastCheck.checked} linked{" "}
-          {lastCheck.checked === 1 ? "size" : "sizes"} when checked{" "}
-          {lastCheck.ranAt.toLocaleString()}.
-        </p>
-      )}
-
-      {lastCheck && (lastCheck.drifted > 0 || lastCheck.missing > 0 || lastCheck.error) && (
-        <Card className="mt-6 border-danger-edge/60">
-          <h2 className="text-sm font-semibold text-danger">
-            Shopify and stock disagree
-          </h2>
-          {lastCheck.error ? (
-            <p className="mt-2 text-sm text-cream/75">
-              The nightly check could not run: {lastCheck.error}
-            </p>
-          ) : (
-            <>
-              <p className="mt-2 text-sm text-cream/75">
-                {lastCheck.drifted > 0
-                  ? `${lastCheck.drifted} of ${lastCheck.checked} linked sizes hold a different number here than on Shopify. Correct the count here first if it is wrong, then use the button below — editing alone won't close the gap, because it moves Shopify by the same amount.`
-                  : `${lastCheck.missing} linked ${lastCheck.missing === 1 ? "size no longer exists" : "sizes no longer exist"} on Shopify. Re-link them on the Shopify tab.`}
-              </p>
-              {Array.isArray(lastCheck.details) && lastCheck.details.length > 0 && (
-                <ul className="mt-3 space-y-1 text-sm text-cream/60">
-                  {(lastCheck.details as unknown as Drift[]).slice(0, 8).map((d, i) => (
-                    <li key={i}>
-                      {d.product} · {d.label} — here {d.local}, Shopify {d.shopify}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
-          {!lastCheck.error && lastCheck.drifted > 0 && (
-            <FixDriftButton count={lastCheck.drifted} />
-          )}
-          <p className="mt-3 text-xs text-cream/60">
-            Checked {lastCheck.ranAt.toLocaleString()}
-          </p>
-        </Card>
-      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>

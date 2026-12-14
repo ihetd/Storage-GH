@@ -6,7 +6,7 @@ import { receiveScheduledProduct } from "@/lib/actions/products";
 
 // Moves a scheduled product into stock. Confirmed, because it is the moment a
 // product becomes real: it starts counting, appears on everyone's stock screen,
-// and can be linked to Shopify and sold.
+// and can be sold.
 export function ReceiveProductButton({ id, name }: { id: string; name: string }) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
