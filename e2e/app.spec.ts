@@ -188,6 +188,40 @@ test.describe.serial("money section", () => {
     await expect(card.getByText(tag)).toBeVisible();
     expect(await bal()).toBe(before);
     await card.locator("li", { hasText: tag }).getByRole("button", { name: "تم التسديد" }).click();
+    await card.locator("li", { hasText: tag }).getByRole("button", { name: "نعم" }).click();
     await expect.poll(bal).toBe(before - 30000);
+  });
+
+  test("opening balance can be saved as 0 with just a date", async ({ page }) => {
+    await login(page, "admingg");
+    await page.goto("/money");
+    const form = page.locator("form", { has: page.locator('input[name="openingBalance"]') });
+    await form.locator('input[name="openingBalance"]').fill("0");
+    await form.locator('input[name="openingDate"]').fill("2020-01-01");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(form.getByRole("button", { name: "Saved" })).toBeVisible();
+    await expect(form.getByText(/more than 0/)).toHaveCount(0);
+  });
+
+  test("Arabic-Indic digits are accepted in the amount", async ({ page }) => {
+    await login(page, "admingg");
+    await page.goto("/money");
+    const inForm = page.locator("form", { has: page.getByRole("button", { name: "Add money in" }) });
+    const box = inForm.getByPlaceholder("0");
+    await box.fill("١٢٣٠٠٠");
+    await expect(box).toHaveValue("123,000");
+  });
+
+  test("an unpaid partner expense stays out of the month's category totals", async ({ page }) => {
+    await login(page, "admingg");
+    await page.goto("/money");
+    const cat = `Cat${Date.now().toString().slice(-6)}`;
+    const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
+    await outForm.getByPlaceholder("0").fill("7000");
+    await outForm.locator('input[name="category"]').fill(cat);
+    await outForm.getByRole("button", { name: "حسين", exact: true }).click();
+    await outForm.getByRole("button", { name: "Add money out" }).click();
+    await expect(page.getByTestId("owed-حسين").getByText(cat)).toBeVisible();
+    await expect(page.getByTestId("month-categories").getByText(cat)).toHaveCount(0);
   });
 });

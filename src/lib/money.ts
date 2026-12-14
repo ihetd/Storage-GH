@@ -36,3 +36,11 @@ export function dayKey(d: Date): string {
 
 /** Partners who may pay an expense from their own pocket. */
 export const PARTNERS = ["حسين", "حسن"] as const;
+
+/** Arabic-Indic (٠-٩) and Persian (۰-۹) digits -> 0-9, then keep digits only. */
+export function digitsOnly(raw: string): string {
+  return raw
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, "");
+}
