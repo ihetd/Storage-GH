@@ -4,18 +4,18 @@ import { clsx } from "clsx";
 // dashboard without repeating long className lists.
 
 export const inputClass =
-  "w-full rounded-lg border border-edge bg-raised px-3 py-2 text-sm text-cream placeholder:text-cream/55 outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none";
+  "w-full min-h-11 rounded-lg border border-edge bg-raised px-3 py-2 text-base text-cream sm:min-h-0 sm:text-sm placeholder:text-cream/55 outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none";
 
 export const labelClass = "block text-sm font-medium text-cream/80";
 
 export const btnPrimary =
-  "inline-flex items-center justify-center rounded-lg bg-maroon px-3.5 py-2 text-sm font-semibold text-cream transition hover:bg-maroon-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-maroon px-3.5 py-2 sm:min-h-0 text-sm font-semibold text-cream transition hover:bg-maroon-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/40 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btnSecondary =
-  "inline-flex items-center justify-center rounded-lg border border-edge bg-surface px-3 py-1.5 text-sm font-medium text-cream/90 transition hover:border-gold/40 hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/30 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-edge bg-surface px-3 py-1.5 sm:min-h-0 text-sm font-medium text-cream/90 transition hover:border-gold/40 hover:text-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/30 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
 
 export const btnDanger =
-  "inline-flex items-center justify-center rounded-lg border border-danger-edge/60 bg-surface px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-danger-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-mid/40 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-danger-edge/60 sm:min-h-0 bg-surface px-3 py-1.5 text-sm font-medium text-danger transition hover:bg-danger-ink/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger-mid/40 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Card({
   children,

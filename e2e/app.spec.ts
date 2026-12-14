@@ -157,12 +157,16 @@ test.describe.serial("money section", () => {
       Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
     const before = await balanceText();
 
+    await page.getByRole("button", { name: "+ Money in" }).click();
+
     const inForm = page.locator("form", { has: page.getByRole("button", { name: "Add money in" }) });
     await inForm.getByPlaceholder("0").fill("250000");
     await inForm.getByRole("button", { name: "بيع" }).click();
     await inForm.locator('textarea[name="note"]').fill(note);
     await inForm.getByRole("button", { name: "Add money in" }).click();
     await expect(page.getByText(note)).toBeVisible();
+
+    await page.getByRole("button", { name: "− Money out" }).click();
 
     const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
     await outForm.getByPlaceholder("0").fill("50,000");
@@ -178,6 +182,7 @@ test.describe.serial("money section", () => {
     const bal = async () => Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
     const before = await bal();
     const tag = `P${Date.now().toString().slice(-6)}`;
+    await page.getByRole("button", { name: "− Money out" }).click();
     const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
     await outForm.getByPlaceholder("0").fill("30000");
     await outForm.getByRole("button", { name: "مواد" }).click();
@@ -198,6 +203,7 @@ test.describe.serial("money section", () => {
     const bal = async () => Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
     const before = await bal();
     const tag = `Part${Date.now().toString().slice(-6)}`;
+    await page.getByRole("button", { name: "− Money out" }).click();
     const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
     await outForm.getByPlaceholder("0").fill("30000");
     await outForm.locator('input[name="category"]').fill(tag);
@@ -222,6 +228,7 @@ test.describe.serial("money section", () => {
   test("opening balance can be saved as 0 with just a date", async ({ page }) => {
     await login(page, "admingg");
     await page.goto("/money");
+    await page.locator("summary", { hasText: "Opening balance" }).click();
     const form = page.locator("form", { has: page.locator('input[name="openingBalance"]') });
     await form.locator('input[name="openingBalance"]').fill("0");
     await form.locator('input[name="openingDate"]').fill("2020-01-01");
@@ -233,6 +240,7 @@ test.describe.serial("money section", () => {
   test("Arabic-Indic digits are accepted in the amount", async ({ page }) => {
     await login(page, "admingg");
     await page.goto("/money");
+    await page.getByRole("button", { name: "+ Money in" }).click();
     const inForm = page.locator("form", { has: page.getByRole("button", { name: "Add money in" }) });
     const box = inForm.getByPlaceholder("0");
     await box.fill("١٢٣٠٠٠");
@@ -243,6 +251,7 @@ test.describe.serial("money section", () => {
     await login(page, "admingg");
     await page.goto("/money");
     const cat = `Cat${Date.now().toString().slice(-6)}`;
+    await page.getByRole("button", { name: "− Money out" }).click();
     const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
     await outForm.getByPlaceholder("0").fill("7000");
     await outForm.locator('input[name="category"]').fill(cat);
@@ -284,6 +293,7 @@ test("phone: bottom tab bar switches pages and a long debt note shows in full", 
   await bar.getByRole("link", { name: "Money" }).click();
   await expect(page).toHaveURL(/\/money$/);
   const note = `ملاحظة طويلة ${Date.now()} ` + "تفاصيل الدين ".repeat(12);
+  await page.getByRole("button", { name: "− Money out" }).click();
   const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
   await outForm.getByPlaceholder("0").fill("5000");
   await outForm.getByRole("button", { name: "مواد" }).click();

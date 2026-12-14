@@ -49,6 +49,7 @@ export function EntryForm({
     setAmount("");
     setCategory("");
     setPaidBy("");
+    onDone?.();
   });
 
   return (
@@ -87,7 +88,7 @@ export function EntryForm({
               onClick={() => setCategory(c)}
               aria-pressed={category === c}
               className={clsx(
-                "min-h-9 rounded-full px-3 text-xs transition",
+                "min-h-10 rounded-full px-3.5 text-sm transition",
                 category === c
                   ? "bg-gold/20 text-gold ring-1 ring-gold/50"
                   : "bg-surface text-cream/70 ring-1 ring-edge hover:text-cream",
@@ -111,7 +112,7 @@ export function EntryForm({
                 onClick={() => setPaidBy(value)}
                 aria-pressed={paidBy === value}
                 className={clsx(
-                  "min-h-9 rounded-full px-3 text-xs transition",
+                  "min-h-10 rounded-full px-3.5 text-sm transition",
                   paidBy === value
                     ? "bg-gold/20 text-gold ring-1 ring-gold/50"
                     : "bg-surface text-cream/70 ring-1 ring-edge hover:text-cream",
@@ -256,7 +257,7 @@ export function RepayButton({ id, left }: { id: string; left: number }) {
     });
   }
 
-  const chip = "min-h-9 rounded-md px-2.5 text-xs font-medium disabled:opacity-50";
+  const chip = "min-h-10 rounded-md px-3 text-sm font-medium disabled:opacity-50";
 
   if (mode === "closed") {
     return (
@@ -300,6 +301,53 @@ export function RepayButton({ id, left }: { id: string; left: number }) {
         إلغاء
       </button>
       {error ? <p className="w-full text-xs text-danger">{error}</p> : null}
+    </div>
+  );
+}
+
+// Two big buttons; tapping one opens just that form, so the page stays short.
+export function QuickAdd({
+  inChoices,
+  outChoices,
+  today,
+}: {
+  inChoices: string[];
+  outChoices: string[];
+  today: string;
+}) {
+  const [open, setOpen] = useState<"IN" | "OUT" | null>(null);
+  const big = "flex min-h-14 flex-1 items-center justify-center gap-2 rounded-xl text-base font-semibold ring-1 transition";
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-3">
+        <button
+          type="button"
+          aria-expanded={open === "IN"}
+          onClick={() => setOpen(open === "IN" ? null : "IN")}
+          className={clsx(big, open === "IN" ? "bg-ok/15 text-ok ring-ok/50" : "bg-surface text-ok ring-edge")}
+        >
+          + Money in
+        </button>
+        <button
+          type="button"
+          aria-expanded={open === "OUT"}
+          onClick={() => setOpen(open === "OUT" ? null : "OUT")}
+          className={clsx(big, open === "OUT" ? "bg-danger-ink/40 text-danger ring-danger-edge" : "bg-surface text-danger ring-edge")}
+        >
+          − Money out
+        </button>
+      </div>
+      {open ? (
+        <div className="rounded-xl border border-edge bg-surface p-4">
+          <EntryForm
+            key={open}
+            direction={open}
+            categories={open === "IN" ? inChoices : outChoices}
+            today={today}
+            onDone={() => setOpen(null)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

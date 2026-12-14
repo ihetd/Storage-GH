@@ -17,7 +17,15 @@ export function Offline() {
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js")
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          // Signed-in pages only; skip on the login page.
+          if (location.pathname === "/login" || !navigator.onLine) return;
+          reg.active?.postMessage({ type: "warm", urls: ["/", "/money", "/dashboard"] });
+        })
+        .catch(() => {});
     }
   }, []);
 

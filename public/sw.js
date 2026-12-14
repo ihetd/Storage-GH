@@ -1,7 +1,7 @@
 // GymHood Storage service worker: lets the app open without internet and show
 // the last pages it saw. Changes (stock +/-, money, edits) still need internet:
 // POST requests and API calls are never cached or replayed.
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 
@@ -72,3 +72,21 @@ async function networkFirstPage(request, url) {
     );
   }
 }
+
+// The app asks for its main pages to be saved ahead of time, so they open
+// offline even if they were not visited. Pages the account can't open
+// redirect, and redirects are never saved.
+self.addEventListener("message", (event) => {
+  if (event.data?.type !== "warm" || !Array.isArray(event.data.urls)) return;
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(PAGES);
+      for (const path of event.data.urls) {
+        try {
+          const res = await fetch(path, { credentials: "same-origin", redirect: "follow" });
+          if (res.ok && !res.redirected) await cache.put(path, res.clone());
+        } catch {}
+      }
+    })(),
+  );
+});

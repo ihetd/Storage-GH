@@ -39,7 +39,7 @@ export function DeleteButton({
           type="button"
           onClick={run}
           disabled={pending}
-          className="rounded-md bg-danger-strong px-2.5 py-1 text-xs font-semibold text-white hover:bg-danger-mid disabled:opacity-60"
+          className="min-h-10 rounded-md bg-danger-strong px-3 py-1 text-sm sm:min-h-0 sm:text-xs font-semibold text-white hover:bg-danger-mid disabled:opacity-60"
         >
           {pending ? "…" : "Yes"}
         </button>
@@ -47,7 +47,7 @@ export function DeleteButton({
           type="button"
           onClick={() => setConfirming(false)}
           disabled={pending}
-          className="rounded-md border border-edge px-2.5 py-1 text-xs font-medium text-cream/70 hover:bg-raised"
+          className="min-h-10 rounded-md border border-edge px-3 py-1 text-sm sm:min-h-0 sm:text-xs font-medium text-cream/70 hover:bg-raised"
         >
           No
         </button>
@@ -64,7 +64,7 @@ export function DeleteButton({
         type="button"
         onClick={() => setConfirming(true)}
         className={clsx(
-          "rounded-md px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger-ink/40",
+          "min-h-10 rounded-md px-3 py-1 text-sm font-medium text-danger hover:bg-danger-ink/40 sm:min-h-0 sm:text-xs",
           className,
         )}
       >
