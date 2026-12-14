@@ -31,6 +31,10 @@ enum AdjustmentSource {
   SHOPIFY_CANCEL
   SHOPIFY_REFUND
   RECONCILE
+  // The public store (gymhood.cc): an order took stock, or a cancelled or
+  // returned order gave it back.
+  STORE_ORDER
+  STORE_RETURN
 }
 
 model User {
@@ -88,6 +92,17 @@ model Product {
   // to stock is a single flag, which is why this is a flag rather than a
   // separate table of pending things to copy across later.
   scheduled Boolean  @default(false)
+
+  // Storefront (gymhood.cc). A product is on sale only when shopVisible is set
+  // AND it has a price; everything else here is how it reads to a customer.
+  // Each colour is its own product, so shopSubtitle carries "fit · colour".
+  shopVisible     Boolean @default(false)
+  shopTitle       String?
+  shopSubtitle    String?
+  shopDescription String?
+  /// Whole Iraqi dinars.
+  price           Int?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -125,6 +140,7 @@ model ProductVariant {
 
   product     Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
   adjustments StockAdjustment[]
+  orderItems  OrderItem[]
 
   @@unique([productId, label])
   @@index([productId])
@@ -249,4 +265,59 @@ model MoneyRepayment {
   createdAt DateTime   @default(now())
 
   @@index([date])
+}
+
+enum OrderStatus {
+  NEW
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+// An order from the public store. Cash on delivery only. Stock is taken the
+// moment the order is placed and given back if it is cancelled or returned
+// (stockReturned guards against giving it back twice).
+model Order {
+  id            String      @id @default(cuid())
+  /// Short number the customer and staff can say out loud.
+  number        Int         @unique @default(autoincrement())
+  status        OrderStatus @default(NEW)
+  customerName  String
+  /// Normalised to 07XXXXXXXXX.
+  phone         String
+  governorate   String
+  address       String
+  note          String?
+  /// Whole Iraqi dinars, fixed at the time of the order.
+  subtotal      Int
+  deliveryFee   Int
+  total         Int
+  stockReturned Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  items OrderItem[]
+
+  @@index([createdAt])
+  @@index([phone, createdAt])
+}
+
+// A line of an order. Name, size and price are copied in, so the order still
+// reads correctly after the product is edited or deleted.
+model OrderItem {
+  id               String  @id @default(cuid())
+  orderId          String
+  productVariantId String?
+  title            String
+  subtitle         String?
+  size             String
+  price            Int
+  qty              Int
+
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productVariant ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
 }

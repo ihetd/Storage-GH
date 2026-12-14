@@ -30,6 +30,20 @@ const nextConfig: NextConfig = {
     // 4 hours (the default).
     minimumCacheTTL: 2678400,
   },
+  // One app, two front doors. On the store's domain "/" is the shop home; on
+  // every other host it stays the stock screen. Done here, in the routing
+  // table, so no code runs in front of each request.
+  async rewrites() {
+    return {
+      beforeFiles: ["gymhood.cc", "www.gymhood.cc", "shop.localhost"].map((value) => ({
+        source: "/",
+        has: [{ type: "host" as const, value }],
+        destination: "/home",
+      })),
+      afterFiles: [],
+      fallback: [],
+    };
+  },
   experimental: {
     // Imports carry pasted product photos; the default 1 MB action body would
     // reject a sheet with a handful of them. Vercel's own ceiling is 4.5 MB.
