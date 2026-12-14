@@ -42,6 +42,8 @@ function sizeKey(label: string): string {
   return label.trim().toUpperCase();
 }
 
+const CAT_LIMIT = 7;
+
 export function ProductGrid({
   products,
   categories,
@@ -60,6 +62,8 @@ export function ProductGrid({
   const [sortMode, setSortMode] = useState<SortMode>("normal");
   // Admin-only chip: show just the sizes that staff cannot see.
   const [showHiddenOnly, setShowHiddenOnly] = useState(false);
+  // Long category lists fold after a few chips so products stay near the top.
+  const [allCats, setAllCats] = useState(false);
 
   // Sizes this person has adjusted since the page loaded. Selling the last
   // piece would otherwise make the row disappear out from under the hand that
@@ -328,19 +332,20 @@ export function ProductGrid({
         />
 
         {/*
-          Two rows, not one wrapping block. On a phone each row scrolls
-          sideways and bleeds to the screen edges, so the cut-off last chip is
-          the scroll hint; on a desktop they wrap as before. With the old stack
-          the first product sat ~680px down a 375px screen.
+          Chips wrap onto neat rows on every screen. The sideways-scrolling
+          rows cut the last chip off at the edge, which read as broken.
         */}
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <div className="flex flex-wrap gap-2">
           <FilterChip
             active={categoryId === null}
             onClick={() => setCategoryId(null)}
           >
             All
           </FilterChip>
-          {categories.map((c) => (
+          {(allCats || categories.length <= CAT_LIMIT + 1
+            ? categories
+            : categories.filter((c, i) => i < CAT_LIMIT || c.id === categoryId)
+          ).map((c) => (
             <FilterChip
               key={c.id}
               active={categoryId === c.id}
@@ -349,6 +354,16 @@ export function ProductGrid({
               {c.name}
             </FilterChip>
           ))}
+          {categories.length > CAT_LIMIT + 1 ? (
+            <button
+              type="button"
+              onClick={() => setAllCats((v) => !v)}
+              aria-expanded={allCats}
+              className="inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium text-gold ring-1 ring-gold/30 hover:ring-gold/60"
+            >
+              {allCats ? "Less" : `+${categories.length - CAT_LIMIT} more`}
+            </button>
+          ) : null}
           {/*
             Sits with the categories because that is how it is used — another
             way to slice the same grid. Admin only: it exists to show what
@@ -365,9 +380,9 @@ export function ProductGrid({
 
         </div>
 
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden sm:justify-end">
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {sizeOptions.length > 0 ? (
-              <div className="flex shrink-0 items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span className="shrink-0 text-[11px] uppercase tracking-wide text-cream/60">
                   Size
                 </span>
@@ -609,7 +624,7 @@ function FilterChip({
       aria-pressed={active}
       className={clsx(
         "inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 motion-reduce:transition-none",
-        compact ? "h-10 px-3 text-xs sm:h-8" : "h-11 px-4 text-sm sm:h-9",
+        compact ? "h-9 min-w-9 justify-center px-3 text-xs sm:h-8" : "h-9 px-3.5 text-sm",
         active
           ? "bg-maroon text-cream"
           : "bg-surface text-cream/70 ring-1 ring-edge hover:text-cream hover:ring-gold/40",

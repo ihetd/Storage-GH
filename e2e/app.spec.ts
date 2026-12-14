@@ -264,7 +264,7 @@ test.describe.serial("money section", () => {
 
 test("admin can rename a product from the Stock page", async ({ page }) => {
   await login(page, "admin");
-  const row = page.locator("button[aria-expanded]").first();
+  const row = page.locator("button[aria-expanded]:has(.truncate)").first();
   const old = (await row.locator(".truncate").first().innerText()).trim();
   await row.click();
   await page.getByRole("button", { name: "Rename" }).click();
@@ -282,7 +282,7 @@ test("admin can rename a product from the Stock page", async ({ page }) => {
 
 test("staff don't get the Rename button", async ({ page }) => {
   await login(page, "editor");
-  await page.locator("button[aria-expanded]").first().click();
+  await page.locator("button[aria-expanded]:has(.truncate)").first().click();
   await expect(page.getByRole("button", { name: "Rename" })).toHaveCount(0);
 });
 
