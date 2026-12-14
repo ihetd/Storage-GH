@@ -15,7 +15,7 @@ export default async function AppLayout({
   return (
     <div className="flex min-h-screen flex-col">
       <Nav user={user} />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-6">
         {children}
       </main>
     </div>

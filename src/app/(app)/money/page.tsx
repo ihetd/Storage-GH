@@ -155,17 +155,23 @@ export default async function MoneyPage({
           </div>
           <ul className="mt-3 divide-y divide-edge/60 text-sm">
             {o.entries.map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center gap-3 py-2">
-                <span dir="auto" className="min-w-0 flex-1 truncate text-cream/80">
-                  {e.category}{e.note ? ` · ${e.note}` : ""} <span className="text-cream/50">{dayKey(e.date)}</span>
-                </span>
-                <span className="text-right tabular-nums text-cream/80">
-                  {formatIQD(e.left)}
-                  {e.left !== e.amount ? (
-                    <span className="block text-[11px] text-cream/50">من {formatIQD(e.amount)}</span>
-                  ) : null}
-                </span>
-                <RepayButton id={e.id} left={e.left} />
+              <li key={e.id} className="space-y-1.5 py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <span dir="auto" className="min-w-0 break-words font-medium text-cream">{e.category}</span>
+                  <span className="shrink-0 text-right font-semibold tabular-nums text-gold">
+                    {formatIQD(e.left)}
+                    {e.left !== e.amount ? (
+                      <span className="block text-[11px] font-normal text-cream/55">من {formatIQD(e.amount)}</span>
+                    ) : null}
+                  </span>
+                </div>
+                {e.note ? (
+                  <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-cream/75">{e.note}</p>
+                ) : null}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-cream/50">{dayKey(e.date)}</span>
+                  <RepayButton id={e.id} left={e.left} />
+                </div>
               </li>
             ))}
           </ul>

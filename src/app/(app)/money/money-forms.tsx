@@ -128,15 +128,20 @@ export function EntryForm({
           ) : null}
         </div>
       ) : null}
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-cream/60">Date</label>
-          <input name="date" type="date" required defaultValue={entry?.date ?? today} className={inputClass} />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-cream/60">Note</label>
-          <input name="note" dir="auto" defaultValue={entry?.note ?? ""} className={inputClass} />
-        </div>
+      <div>
+        <label className="mb-1 block text-xs font-medium text-cream/60">Date</label>
+        <input name="date" type="date" required defaultValue={entry?.date ?? today} className={inputClass} />
+      </div>
+      <div>
+        <label className="mb-1 block text-xs font-medium text-cream/60">Note</label>
+        <textarea
+          name="note"
+          dir="auto"
+          rows={2}
+          maxLength={300}
+          defaultValue={entry?.note ?? ""}
+          className={clsx(inputClass, "min-h-16 resize-y [field-sizing:content]")}
+        />
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={pending} className={btnPrimary}>
@@ -180,8 +185,8 @@ export function EntryRow({
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <button type="button" onClick={() => setEditing(true)} className="min-w-0 flex-1 text-left">
-        <div dir="auto" className="truncate text-sm text-cream">{entry.category}</div>
-        {entry.note ? <div dir="auto" className="truncate text-xs text-cream/60">{entry.note}</div> : null}
+        <div dir="auto" className="break-words text-sm text-cream">{entry.category}</div>
+        {entry.note ? <div dir="auto" className="whitespace-pre-wrap break-words text-xs text-cream/60">{entry.note}</div> : null}
         {entry.paidBy ? (
           <div dir="auto" className="text-xs text-gold/80">
             دفع {entry.paidBy}{entry.repaid ? " · تم التسديد" : " · لم يُسدَّد"}
