@@ -1,24 +1,27 @@
 @import "tailwindcss";
 
 /*
- * Brand palette (dark-only):
- *  - maroon  #7A1F1F  primary actions / brand accents
- *  - ink     #080808  page background
- *  - gold    #C8AA7A  heading typography
- *  - cream   #F2E9DC  body text
- * surface/raised/edge are warm near-blacks derived from ink for cards,
- * inputs and borders.
+ * GYMHOOD brand kit (Dec 2026), dark-only:
+ *  - ink     #080808  Deep Black, backgrounds (about 70%)
+ *  - cream   #F2E9DC  Ivory, body text
+ *  - gold    #C8AA7A  Sand, headings and the wordmark
+ *  - maroon  #691313  Maroon, logo and accents only (never small maroon text on black)
+ *  - olive   #88847D  Olive Grey, notes and lines
+ * surface/raised/edge are neutral near-blacks for cards, inputs and borders.
+ * One typeface: Thmanyah Sans (Bold headlines, Medium labels, Regular body,
+ * Light large quiet text).
  */
 @theme {
   --color-ink: #080808;
-  --color-surface: #131010;
-  --color-raised: #1c1615;
-  --color-edge: #2d2320;
-  --color-maroon: #7a1f1f;
-  --color-maroon-light: #953030;
-  --color-maroon-dark: #571414;
+  --color-surface: #110f0e;
+  --color-raised: #1a1716;
+  --color-edge: #2a2522;
+  --color-maroon: #691313;
+  --color-maroon-light: #801b1b;
+  --color-maroon-dark: #4d0d0d;
   --color-gold: #c8aa7a;
   --color-cream: #f2e9dc;
+  --color-olive: #88847d;
 
   /*
    * Semantic state colours. These used to be raw Tailwind palette classes
@@ -41,7 +44,7 @@
   --color-ok-edge: #064e3b;
   --font-sans: var(--font-thmanyah-sans);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: var(--font-thmanyah-serif), var(--font-thmanyah-sans);
+  --font-display: var(--font-thmanyah-sans);
 }
 
 html {
@@ -57,4 +60,14 @@ body {
 ::selection {
   background: var(--color-maroon);
   color: var(--color-cream);
+}
+
+/* Kit-style label: small, letter-spaced capitals in Olive Grey. Latin only;
+   Arabic is never letter-spaced. */
+@utility eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-olive);
 }

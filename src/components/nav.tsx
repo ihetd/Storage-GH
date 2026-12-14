@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { logout } from "@/lib/actions/auth";
 import { canAccessDashboard } from "@/lib/roles";
 import type { SessionUser } from "@/lib/rbac";
@@ -14,12 +15,16 @@ export function Nav({ user }: { user: SessionUser }) {
   return (
     <>
     <header className="sticky top-0 z-20 border-b border-edge bg-ink/85 pt-[env(safe-area-inset-top)] backdrop-blur">
-      <div className="h-0.5 bg-gradient-to-r from-maroon via-gold/70 to-maroon" />
+      <div className="h-0.5 bg-maroon" />
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-        <NavLinks
-          links={links}
-        />
-        <span className="font-display text-base text-gold sm:hidden">GymHood</span>
+        <div className="flex items-center gap-6">
+          <Link href="/" aria-label="GymHood Storage home" className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
+            <img src="/brand/wordmark-sand.svg" alt="GYMHOOD" width={75} height={18} className="h-[18px] w-auto" />
+            <span className="eyebrow hidden sm:inline">Storage</span>
+          </Link>
+          <NavLinks links={links} />
+        </div>
         
         <div className="flex items-center gap-3">
           <div className="hidden items-center gap-2 sm:flex">

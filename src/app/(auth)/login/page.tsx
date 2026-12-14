@@ -21,21 +21,20 @@ export default async function LoginPage({
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
           <Image
-            src="/gymhood-logo.png"
-            alt="GymHood logo"
-            width={140}
-            height={140}
+            src="/brand/emblem-sand.webp"
+            alt="GYMHOOD"
+            width={132}
+            height={144}
             priority
-            className="mx-auto mb-3"
+            className="mx-auto mb-6 h-36 w-auto"
           />
-          <h1 className="font-display text-3xl font-semibold tracking-wide text-gold">
-            GymHood Storage
-          </h1>
-          <p className="mt-2 text-sm text-cream/55">Sign in to manage stock</p>
+          <p className="eyebrow">Storage</p>
+          <h1 className="mt-2 text-3xl font-bold text-gold">Sign in</h1>
+          <p className="mt-2 text-sm text-olive">Stock and money for the GymHood team.</p>
         </div>
 
         <div className="rounded-2xl border border-edge bg-surface p-6 shadow-lg shadow-black/40">
-          <div className="mx-auto mb-5 h-0.5 w-16 bg-gradient-to-r from-maroon via-gold/70 to-maroon" />
+          <div className="mx-auto mb-5 h-px w-12 bg-gold/70" />
           <LoginForm callbackUrl={callbackUrl || "/"} />
         </div>
       </div>

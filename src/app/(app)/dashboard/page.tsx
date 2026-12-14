@@ -91,7 +91,7 @@ export default async function DashboardOverview() {
         {cards.map((c) => (
           <Link key={c.href} href={c.href} className="block">
             <Card className="transition hover:border-gold/40">
-              <div className="font-display text-3xl font-semibold text-gold">
+              <div className="text-4xl font-light text-gold tabular-nums">
                 {c.value}
               </div>
               <div className="mt-1 text-sm text-cream/55">{c.label}</div>
@@ -151,7 +151,7 @@ export default async function DashboardOverview() {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <Card>
-          <h2 className="font-display text-sm font-semibold tracking-wide text-gold">
+          <h2 className="eyebrow">
             Recent activity
           </h2>
           {recent.length === 0 ? (
@@ -194,7 +194,7 @@ export default async function DashboardOverview() {
         </Card>
 
         <Card>
-          <h2 className="font-display text-sm font-semibold tracking-wide text-gold">
+          <h2 className="eyebrow">
             Low stock
           </h2>
           {lowStock.length === 0 ? (

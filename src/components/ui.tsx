@@ -52,11 +52,11 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="font-display text-2xl font-semibold tracking-wide text-gold">
+        <h1 className="font-display text-[1.75rem] font-bold leading-tight text-gold">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1 text-sm text-cream/55">{description}</p>
+          <p className="mt-1.5 text-sm text-olive">{description}</p>
         ) : null}
       </div>
       {actions}
