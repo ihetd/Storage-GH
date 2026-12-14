@@ -222,7 +222,9 @@ model MoneyEntry {
   // Money out paid from a partner's own pocket ("حسين" / "حسن"); null = the
   // shop's cash. Not in the balance until repaidAt, and then counted on that day.
   paidBy      String?
+  // Set when fully paid back (sum of repayments reaches amount).
   repaidAt    DateTime?      @db.Date
+  repayments  MoneyRepayment[]
 
   @@index([date])
 }
@@ -234,4 +236,17 @@ model MoneySettings {
   openingBalance Int       @default(0)
   openingDate    DateTime? @db.Date
   updatedAt      DateTime  @updatedAt
+}
+
+// Money the shop paid back to a partner for one of his expenses. Can be part
+// of the expense; it leaves the cash on its own date.
+model MoneyRepayment {
+  id        String     @id @default(cuid())
+  entryId   String
+  entry     MoneyEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  amount    Int
+  date      DateTime   @db.Date
+  createdAt DateTime   @default(now())
+
+  @@index([date])
 }

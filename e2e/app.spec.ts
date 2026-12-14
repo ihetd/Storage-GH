@@ -187,9 +187,36 @@ test.describe.serial("money section", () => {
     const card = page.getByTestId("owed-حسن");
     await expect(card.getByText(tag)).toBeVisible();
     expect(await bal()).toBe(before);
-    await card.locator("li", { hasText: tag }).getByRole("button", { name: "تم التسديد" }).click();
-    await card.locator("li", { hasText: tag }).getByRole("button", { name: "نعم" }).click();
+    await card.locator("li", { hasText: tag }).getByRole("button", { name: "تسديد" }).click();
+    await card.locator("li", { hasText: tag }).getByRole("button", { name: /تم التسديد/ }).click();
     await expect.poll(bal).toBe(before - 30000);
+  });
+
+  test("a partner can be paid back part of an expense", async ({ page }) => {
+    await login(page, "admingg");
+    await page.goto("/money");
+    const bal = async () => Number((await page.getByTestId("cash-balance").innerText()).replace(/[^\d-]/g, ""));
+    const before = await bal();
+    const tag = `Part${Date.now().toString().slice(-6)}`;
+    const outForm = page.locator("form", { has: page.getByRole("button", { name: "Add money out" }) });
+    await outForm.getByPlaceholder("0").fill("30000");
+    await outForm.locator('input[name="category"]').fill(tag);
+    await outForm.getByRole("button", { name: "حسين", exact: true }).click();
+    await outForm.getByRole("button", { name: "Add money out" }).click();
+    const row = page.getByTestId("owed-حسين").locator("li", { hasText: tag });
+    await row.getByRole("button", { name: "تسديد" }).click();
+    await row.getByRole("button", { name: "تحديد المبلغ" }).click();
+    await row.getByLabel("Amount paid back").fill("10000");
+    await row.getByRole("button", { name: "تسديد" }).click();
+    await expect(row.getByText("20,000")).toBeVisible();
+    await expect(row.getByText("من 30,000")).toBeVisible();
+    await expect.poll(bal).toBe(before - 10000);
+    // more than what is left is refused
+    await row.getByRole("button", { name: "تسديد" }).click();
+    await row.getByRole("button", { name: "تحديد المبلغ" }).click();
+    await row.getByLabel("Amount paid back").fill("25000");
+    await row.getByRole("button", { name: "تسديد" }).click();
+    await expect(row.getByText(/Only 20,000 is left/)).toBeVisible();
   });
 
   test("opening balance can be saved as 0 with just a date", async ({ page }) => {

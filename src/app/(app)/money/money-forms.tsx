@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { clsx } from "clsx";
 import { useTransition } from "react";
-import { deleteMoneyEntry, markRepaid, saveMoneyEntry, saveOpeningBalance } from "@/lib/actions/money";
+import { deleteMoneyEntry, repayPartner, saveMoneyEntry, saveOpeningBalance } from "@/lib/actions/money";
 import { useFormAction } from "@/lib/use-form-action";
 import { DeleteButton } from "@/components/delete-button";
 import { btnPrimary, btnSecondary, inputClass } from "@/components/ui";
@@ -234,34 +234,67 @@ export function OpeningBalanceForm({
   );
 }
 
-export function RepayButton({ id }: { id: string }) {
+// «تسديد» opens two choices: pay back everything left, or type the amount
+// the shop gave him now.
+export function RepayButton({ id, left }: { id: string; left: number }) {
   const [pending, start] = useTransition();
-  const [confirming, setConfirming] = useState(false);
-  if (confirming) {
+  const [mode, setMode] = useState<"closed" | "choose" | "part">("closed");
+  const [amount, setAmount] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  function run(value?: string) {
+    setError(null);
+    start(async () => {
+      const res = await repayPartner(id, value);
+      if (res?.error) setError(res.error);
+      else { setMode("closed"); setAmount(""); }
+    });
+  }
+
+  const chip = "min-h-9 rounded-md px-2.5 text-xs font-medium disabled:opacity-50";
+
+  if (mode === "closed") {
     return (
-      <span className="flex shrink-0 items-center gap-1 text-xs">
-        <span className="text-cream/70">متأكد؟</span>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => start(async () => { await markRepaid(id); setConfirming(false); })}
-          className="min-h-9 rounded-md px-2 font-medium text-ok ring-1 ring-ok/40 hover:bg-ok/10 disabled:opacity-50"
-        >
-          نعم
-        </button>
-        <button type="button" onClick={() => setConfirming(false)} className="min-h-9 rounded-md px-2 text-cream/70 ring-1 ring-edge">
-          لا
-        </button>
-      </span>
+      <button type="button" onClick={() => setMode("choose")} className={clsx(chip, "shrink-0 text-ok ring-1 ring-ok/40 hover:bg-ok/10")}>
+        تسديد
+      </button>
     );
   }
+
   return (
-    <button
-      type="button"
-      onClick={() => setConfirming(true)}
-      className="min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-ok ring-1 ring-ok/40 hover:bg-ok/10"
-    >
-      تم التسديد
-    </button>
+    <div dir="rtl" className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-ink/60 p-2">
+      {mode === "choose" ? (
+        <>
+          <button type="button" disabled={pending} onClick={() => run()} className={clsx(chip, "bg-ok/15 text-ok ring-1 ring-ok/40")}>
+            تم التسديد ({formatIQD(left)})
+          </button>
+          <button type="button" onClick={() => setMode("part")} className={clsx(chip, "text-cream ring-1 ring-edge")}>
+            تحديد المبلغ
+          </button>
+        </>
+      ) : (
+        <form
+          onSubmit={(e) => { e.preventDefault(); run(amount); }}
+          className="flex flex-1 items-center gap-2"
+        >
+          <input
+            autoFocus
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(withCommas(e.target.value))}
+            placeholder={`المبلغ (الباقي ${formatIQD(left)})`}
+            aria-label="Amount paid back"
+            className={clsx(inputClass, "h-9 min-w-0 flex-1 tabular-nums")}
+          />
+          <button type="submit" disabled={pending || !amount} className={clsx(chip, "bg-ok/15 text-ok ring-1 ring-ok/40")}>
+            تسديد
+          </button>
+        </form>
+      )}
+      <button type="button" onClick={() => { setMode("closed"); setError(null); }} className={clsx(chip, "text-cream/60")}>
+        إلغاء
+      </button>
+      {error ? <p className="w-full text-xs text-danger">{error}</p> : null}
+    </div>
   );
 }
