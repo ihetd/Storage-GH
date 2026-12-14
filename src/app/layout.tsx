@@ -3,24 +3,19 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Offline } from "@/components/offline";
 
-// Thmanyah Sans: one family for Arabic and Latin, served from our own domain
+// Thmanyah Sans, the brand kit's only typeface: one family for Arabic and Latin, served from our own domain
 // (no Google Fonts request, and it works offline once cached).
 const thmanyahSans = localFont({
   variable: "--font-thmanyah-sans",
   display: "swap",
   src: [
+    { path: "../fonts/thmanyahsans-Light.woff2", weight: "300", style: "normal" },
     { path: "../fonts/thmanyahsans-Regular.woff2", weight: "400", style: "normal" },
     { path: "../fonts/thmanyahsans-Medium.woff2", weight: "500", style: "normal" },
     { path: "../fonts/thmanyahsans-Bold.woff2", weight: "700", style: "normal" },
   ],
 });
 
-// Thmanyah Serif Display for page headings (paired with the gold heading colour).
-const thmanyahSerif = localFont({
-  variable: "--font-thmanyah-serif",
-  display: "swap",
-  src: [{ path: "../fonts/thmanyahserifdisplay-Bold.woff2", weight: "700", style: "normal" }],
-});
 
 export const metadata: Metadata = {
   applicationName: "GymHood Storage",
@@ -54,7 +49,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${thmanyahSans.variable} ${thmanyahSerif.variable} h-full antialiased`}
+      className={`${thmanyahSans.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-ink text-cream">
         <Offline />

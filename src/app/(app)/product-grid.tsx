@@ -306,11 +306,11 @@ export function ProductGrid({
     <div>
       <div className="mb-5 space-y-3">
         <div className="flex items-end justify-between gap-3">
-          <h1 className="font-display text-2xl font-semibold tracking-wide text-gold">
+          <h1 className="font-display text-[1.75rem] font-bold leading-tight text-gold">
             Stock
           </h1>
           <div className="text-right">
-            <div className="font-display text-3xl font-semibold leading-none text-gold tabular-nums">
+            <div className="text-4xl font-light leading-none text-gold tabular-nums">
               {totalUnits}
             </div>
             <div className="mt-1 text-[11px] uppercase tracking-wide text-cream/60">

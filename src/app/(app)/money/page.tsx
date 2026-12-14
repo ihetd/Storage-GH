@@ -140,8 +140,8 @@ export default async function MoneyPage({
       </div>
 
       <Card>
-        <div className="text-xs uppercase tracking-wide text-cream/60">Cash balance</div>
-        <div data-testid="cash-balance" className="mt-1 font-display text-4xl font-semibold text-gold tabular-nums">
+        <div className="eyebrow">Cash balance</div>
+        <div data-testid="cash-balance" className="mt-2 text-5xl font-light leading-none text-gold tabular-nums">
           {formatIQD(balance)} <span className="text-base text-cream/60">د.ع</span>
         </div>
         <p className="mt-1 text-xs text-cream/55">
