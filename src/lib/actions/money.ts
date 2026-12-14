@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireMoneyAccess } from "@/lib/rbac";
-import { PARTNERS, parseDay, todayBaghdad } from "@/lib/money";
+import { PARTNERS, digitsOnly, parseDay, todayBaghdad } from "@/lib/money";
 import type { ActionResult, FormState } from "./types";
 
 const amountSchema = z.coerce
@@ -16,7 +16,7 @@ const amountSchema = z.coerce
 const entrySchema = z.object({
   direction: z.enum(["IN", "OUT"]),
   // Typed with thousands commas on the phone; strip them before parsing.
-  amount: z.preprocess((v) => String(v ?? "").replace(/[,\s]/g, ""), amountSchema),
+  amount: z.preprocess((v) => digitsOnly(String(v ?? "")), amountSchema),
   category: z.string().trim().min(1, "Pick or type a category").max(40),
   note: z.string().trim().max(300).optional(),
   date: z.string(),
@@ -84,9 +84,12 @@ export async function deleteMoneyEntry(id: string): Promise<ActionResult> {
 export async function saveOpeningBalance(formData: FormData): Promise<FormState> {
   await requireMoneyAccess();
 
-  const amount = amountSchema
-    .or(z.literal(0))
-    .safeParse(String(formData.get("openingBalance") ?? "").replace(/[,\s]/g, "") || 0);
+  const amount = z.coerce
+    .number()
+    .int("Whole dinars only")
+    .min(0, "Amount can't be negative")
+    .max(2_000_000_000, "Amount is too large")
+    .safeParse(digitsOnly(String(formData.get("openingBalance") ?? "")) || "0");
   if (!amount.success) {
     return { error: amount.error.issues[0]?.message ?? "Invalid amount" };
   }

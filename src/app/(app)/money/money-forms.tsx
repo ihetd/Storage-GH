@@ -7,7 +7,7 @@ import { deleteMoneyEntry, markRepaid, saveMoneyEntry, saveOpeningBalance } from
 import { useFormAction } from "@/lib/use-form-action";
 import { DeleteButton } from "@/components/delete-button";
 import { btnPrimary, btnSecondary, inputClass } from "@/components/ui";
-import { PARTNERS, formatIQD } from "@/lib/money";
+import { PARTNERS, digitsOnly, formatIQD } from "@/lib/money";
 
 type Entry = {
   id: string;
@@ -22,7 +22,7 @@ type Entry = {
 
 /** Keeps the thousands commas visible while typing (1250000 -> 1,250,000). */
 function withCommas(raw: string): string {
-  const digits = raw.replace(/\D/g, "");
+  const digits = digitsOnly(raw);
   return digits ? Number(digits).toLocaleString("en-US") : "";
 }
 
@@ -236,12 +236,30 @@ export function OpeningBalanceForm({
 
 export function RepayButton({ id }: { id: string }) {
   const [pending, start] = useTransition();
+  const [confirming, setConfirming] = useState(false);
+  if (confirming) {
+    return (
+      <span className="flex shrink-0 items-center gap-1 text-xs">
+        <span className="text-cream/70">متأكد؟</span>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => start(async () => { await markRepaid(id); setConfirming(false); })}
+          className="min-h-9 rounded-md px-2 font-medium text-ok ring-1 ring-ok/40 hover:bg-ok/10 disabled:opacity-50"
+        >
+          نعم
+        </button>
+        <button type="button" onClick={() => setConfirming(false)} className="min-h-9 rounded-md px-2 text-cream/70 ring-1 ring-edge">
+          لا
+        </button>
+      </span>
+    );
+  }
   return (
     <button
       type="button"
-      disabled={pending}
-      onClick={() => start(async () => { await markRepaid(id); })}
-      className="min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-ok ring-1 ring-ok/40 hover:bg-ok/10 disabled:opacity-50"
+      onClick={() => setConfirming(true)}
+      className="min-h-9 shrink-0 rounded-md px-2 text-xs font-medium text-ok ring-1 ring-ok/40 hover:bg-ok/10"
     >
       تم التسديد
     </button>

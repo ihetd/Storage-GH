@@ -75,9 +75,8 @@ export default async function MoneyPage({
       where: { ...live, paidBy: { not: null }, repaidAt: null },
       orderBy: { date: "asc" },
     }),
-    prisma.moneyEntry.aggregate({
+    prisma.moneyEntry.findMany({
       where: { ...live, paidBy: { not: null }, repaidAt: { gte: from, lt: to } },
-      _sum: { amount: true },
     }),
     prisma.moneyEntry.findMany({
       where: { ...live, date: { gte: from, lt: to } },
@@ -99,13 +98,16 @@ export default async function MoneyPage({
   })).filter((o) => o.total > 0);
 
   const monthIn = entries.filter((e) => e.direction === "IN").reduce((a, e) => a + e.amount, 0);
-  // Month out = shop-paid entries dated this month + partners repaid this month.
-  const monthOut =
-    entries.filter((e) => e.direction === "OUT" && !e.paidBy).reduce((a, e) => a + e.amount, 0) +
-    (repaidInMonth._sum.amount ?? 0);
+  // Month out = shop-paid entries dated this month + partner entries repaid
+  // this month (the Tshabuk rule). Category totals use the same rows.
+  const outRows = [
+    ...entries.filter((e) => e.direction === "OUT" && !e.paidBy),
+    ...repaidInMonth,
+  ];
+  const monthOut = outRows.reduce((a, e) => a + e.amount, 0);
 
   const byCategory = new Map<string, { in: number; out: number }>();
-  for (const e of entries) {
+  for (const e of [...entries.filter((x) => x.direction === "IN"), ...outRows]) {
     const row = byCategory.get(e.category) ?? { in: 0, out: 0 };
     if (e.direction === "IN") row.in += e.amount;
     else row.out += e.amount;
@@ -200,7 +202,7 @@ export default async function MoneyPage({
         </dl>
 
         {byCategory.size > 0 ? (
-          <ul className="mt-4 divide-y divide-edge/60 border-t border-edge/60 text-sm">
+          <ul data-testid="month-categories" className="mt-4 divide-y divide-edge/60 border-t border-edge/60 text-sm">
             {[...byCategory.entries()].map(([cat, v]) => (
               <li key={cat} className="flex justify-between gap-3 py-2">
                 <span dir="auto" className="text-cream/80">{cat}</span>
