@@ -16,21 +16,22 @@ export function Nav({ user }: { user: SessionUser }) {
     <>
     <header className="sticky top-0 z-20 border-b border-edge bg-ink/85 pt-[env(safe-area-inset-top)] backdrop-blur">
       <div className="h-0.5 bg-maroon" />
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4">
-        <div className="flex items-center gap-6">
-          <Link href="/" aria-label="GymHood Storage home" className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
-            <img src="/brand/wordmark-sand.svg" alt="GYMHOOD" width={75} height={18} className="h-[18px] w-auto" />
-            <span className="eyebrow hidden sm:inline">Storage</span>
-          </Link>
+      {/* Three columns so the logo sits exactly in the middle: page links on
+          the left (tablet and up), account and sign-out on the right. */}
+      <div className="mx-auto grid h-16 max-w-6xl grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+        <div className="min-w-0">
           <NavLinks links={links} />
         </div>
-        
-        <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-2 sm:flex">
-            <span className="text-sm text-cream/70">
-              {user.name || user.username}
-            </span>
+
+        <Link href="/" aria-label="GymHood Storage home" className="flex flex-col items-center gap-1">
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG logo */}
+          <img src="/brand/wordmark-sand.svg" alt="GYMHOOD" width={92} height={22} className="h-[22px] w-auto sm:h-6" />
+          <span className="eyebrow text-[0.5625rem] leading-none tracking-[0.35em]">Storage</span>
+        </Link>
+
+        <div className="flex items-center justify-end gap-3">
+          <div className="hidden items-center gap-2 lg:flex">
+            <span className="text-sm text-cream/70">{user.name || user.username}</span>
             <RoleBadge role={user.role} />
           </div>
           <form action={logout}>
