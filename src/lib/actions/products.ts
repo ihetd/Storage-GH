@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { pushAdjustmentsToShopify } from "@/lib/shopify/push";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -153,10 +152,8 @@ export async function updateProduct(
   // described as a delta rather than a silent replacement.
   const quantityBefore = new Map(existing.map((v) => [v.id, v.quantity]));
 
-  let adjustmentIds: string[] = [];
-
   try {
-    adjustmentIds = await prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
       // Remove variants the admin deleted (cascades their adjustments).
       await tx.productVariant.deleteMany({ where: { id: { in: toDelete } } });
 
@@ -214,12 +211,6 @@ export async function updateProduct(
       return { error: "Variant labels must be unique." };
     }
     throw e;
-  }
-
-  // Same reasoning as the +/- buttons: mirror to Shopify after the response,
-  // never blocking the redirect on an external call.
-  if (adjustmentIds.length > 0) {
-    after(() => pushAdjustmentsToShopify(adjustmentIds));
   }
 
   // Only after the DB update succeeded — never delete the object out from

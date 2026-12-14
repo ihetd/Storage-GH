@@ -1,8 +1,7 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/rbac";
-import { pushAdjustmentToShopify } from "@/lib/shopify/push";
 
 const bodySchema = z.object({
   delta: z.union([z.literal(1), z.literal(-1)]),
@@ -75,12 +74,6 @@ export async function POST(
       { status: 409 },
     );
   }
-
-  // Mirror the change up to Shopify after the response. The button must stay
-  // instant, and Shopify being slow or down is not a reason to refuse a stock
-  // change that is already recorded here — pushAdjustmentToShopify never
-  // throws, it reports.
-  after(() => pushAdjustmentToShopify(result.adjustmentId));
 
   return NextResponse.json({ id, quantity: result.quantity });
 }

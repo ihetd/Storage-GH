@@ -13,7 +13,6 @@ const tabs = [
   { href: "/dashboard/variant-templates", label: "Variant templates" },
   { href: "/dashboard/scheduled", label: "Scheduled" },
   { href: "/dashboard/employees", label: "Employees" },
-  { href: "/dashboard/shopify", label: "Shopify" },
 ];
 
 export function DashboardTabs() {

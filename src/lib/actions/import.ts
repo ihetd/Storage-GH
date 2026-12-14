@@ -1,9 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { requireRole } from "@/lib/rbac";
-import { pushAdjustmentsToShopify } from "@/lib/shopify/push";
 import { parseStockSheet, groupRows, type ProductGroup } from "@/lib/import/parse-sheet";
 import { applyImport, planImport, type ImportPlan, type QuantityMode } from "@/lib/import/apply-sheet";
 import { importImageToR2 } from "@/lib/import/fetch-image";
@@ -96,12 +94,6 @@ export async function importStockSheet(formData: FormData): Promise<ImportOutcom
   if (errors || !groups) return { status: "error", errors: errors ?? ["Could not read the file."] };
 
   const result = await applyImport(groups, mode, admin.id, importImageToR2, { scheduled });
-
-  // Same reasoning as the +/- buttons: the person waits for the database, not
-  // for Shopify.
-  if (result.adjustmentIds.length > 0) {
-    after(() => pushAdjustmentsToShopify(result.adjustmentIds));
-  }
 
   revalidatePath("/");
   revalidatePath("/dashboard");
