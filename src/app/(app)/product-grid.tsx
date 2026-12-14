@@ -42,8 +42,6 @@ function sizeKey(label: string): string {
   return label.trim().toUpperCase();
 }
 
-const CAT_LIMIT = 7;
-
 export function ProductGrid({
   products,
   categories,
@@ -62,8 +60,6 @@ export function ProductGrid({
   const [sortMode, setSortMode] = useState<SortMode>("normal");
   // Admin-only chip: show just the sizes that staff cannot see.
   const [showHiddenOnly, setShowHiddenOnly] = useState(false);
-  // Long category lists fold after a few chips so products stay near the top.
-  const [allCats, setAllCats] = useState(false);
 
   // Sizes this person has adjusted since the page loaded. Selling the last
   // piece would otherwise make the row disappear out from under the hand that
@@ -342,10 +338,7 @@ export function ProductGrid({
           >
             All
           </FilterChip>
-          {(allCats || categories.length <= CAT_LIMIT + 1
-            ? categories
-            : categories.filter((c, i) => i < CAT_LIMIT || c.id === categoryId)
-          ).map((c) => (
+          {categories.map((c) => (
             <FilterChip
               key={c.id}
               active={categoryId === c.id}
@@ -354,16 +347,6 @@ export function ProductGrid({
               {c.name}
             </FilterChip>
           ))}
-          {categories.length > CAT_LIMIT + 1 ? (
-            <button
-              type="button"
-              onClick={() => setAllCats((v) => !v)}
-              aria-expanded={allCats}
-              className="inline-flex h-9 shrink-0 items-center rounded-full px-3.5 text-sm font-medium text-gold ring-1 ring-gold/30 hover:ring-gold/60"
-            >
-              {allCats ? "Less" : `+${categories.length - CAT_LIMIT} more`}
-            </button>
-          ) : null}
           {/*
             Sits with the categories because that is how it is used — another
             way to slice the same grid. Admin only: it exists to show what
