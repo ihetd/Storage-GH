@@ -225,3 +225,27 @@ test.describe.serial("money section", () => {
     await expect(page.getByTestId("month-categories").getByText(cat)).toHaveCount(0);
   });
 });
+
+test("admin can rename a product from the Stock page", async ({ page }) => {
+  await login(page, "admin");
+  const row = page.locator("button[aria-expanded]").first();
+  const old = (await row.locator(".truncate").first().innerText()).trim();
+  await row.click();
+  await page.getByRole("button", { name: "Rename" }).click();
+  const box = page.getByLabel("Product name");
+  const renamed = `${old} R`;
+  await box.fill(renamed);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(renamed, { exact: true })).toBeVisible();
+  // put it back
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByLabel("Product name").fill(old);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText(old, { exact: true }).first()).toBeVisible();
+});
+
+test("staff don't get the Rename button", async ({ page }) => {
+  await login(page, "editor");
+  await page.locator("button[aria-expanded]").first().click();
+  await expect(page.getByRole("button", { name: "Rename" })).toHaveCount(0);
+});
