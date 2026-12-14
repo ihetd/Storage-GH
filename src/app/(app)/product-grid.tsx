@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { ProductPhoto } from "@/components/product-photo";
+import { renameProduct } from "@/lib/actions/products";
 
 type Variant = { id: string; label: string; quantity: number };
 type Product = {
@@ -476,6 +477,7 @@ export function ProductGrid({
 
                 {expanded ? (
                   <div className="border-t border-edge px-4 py-3">
+                    {isAdmin ? <RenameRow id={p.id} name={p.name} /> : null}
                     <div className="grid gap-2">
                       {visibleVariants(p).map((v) => {
                         const st = vstate[v.id];
@@ -688,5 +690,59 @@ function Icon({ d, className }: { d: string; className?: string }) {
     >
       <path d={d} />
     </svg>
+  );
+}
+
+// Admin-only: change a product's name without opening the full editor.
+function RenameRow({ id, name }: { id: string; name: string }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={() => { setValue(name); setEditing(true); }}
+        className="mb-3 inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-gold/80 ring-1 ring-edge hover:text-gold"
+      >
+        Rename
+      </button>
+    );
+  }
+
+  async function save() {
+    setPending(true);
+    setError(null);
+    const res = await renameProduct(id, value);
+    setPending(false);
+    if (res?.error) return setError(res.error);
+    setEditing(false);
+    router.refresh();
+  }
+
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); save(); }}
+      className="mb-3 flex flex-wrap items-center gap-2"
+    >
+      <input
+        autoFocus
+        dir="auto"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        aria-label="Product name"
+        className="h-10 min-w-0 flex-1 rounded-lg border border-edge bg-raised px-3 text-sm text-cream outline-none focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20"
+      />
+      <button type="submit" disabled={pending || !value.trim()} className="h-10 rounded-lg bg-maroon px-3 text-sm font-medium text-cream hover:bg-maroon-light disabled:opacity-50">
+        {pending ? "Saving…" : "Save"}
+      </button>
+      <button type="button" onClick={() => setEditing(false)} className="h-10 rounded-lg px-3 text-sm text-cream/70 ring-1 ring-edge">
+        Cancel
+      </button>
+      {error ? <p className="w-full text-sm text-danger">{error}</p> : null}
+    </form>
   );
 }

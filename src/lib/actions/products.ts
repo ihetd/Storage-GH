@@ -275,3 +275,21 @@ export async function unreceiveProduct(id: string): Promise<ActionResult> {
   revalidate();
   return {};
 }
+
+// Quick rename from the Stock page: changes only the name, nothing else.
+export async function renameProduct(
+  productId: string,
+  rawName: string,
+): Promise<ActionResult> {
+  await requireRole(["ADMIN"]);
+  const name = rawName.trim();
+  if (!name) return { error: "Name can't be empty" };
+  if (name.length > 120) return { error: "Name is too long" };
+  const { count } = await prisma.product.updateMany({
+    where: { id: productId },
+    data: { name },
+  });
+  if (count === 0) return { error: "Product not found" };
+  revalidate();
+  return {};
+}

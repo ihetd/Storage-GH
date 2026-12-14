@@ -1,28 +1,25 @@
 import type { Metadata, Viewport } from "next";
-import {
-  Geist,
-  IBM_Plex_Sans_Arabic,
-  Playfair_Display,
-} from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import { Offline } from "@/components/offline";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+// Thmanyah Sans: one family for Arabic and Latin, served from our own domain
+// (no Google Fonts request, and it works offline once cached).
+const thmanyahSans = localFont({
+  variable: "--font-thmanyah-sans",
+  display: "swap",
+  src: [
+    { path: "../fonts/thmanyahsans-Regular.otf", weight: "400", style: "normal" },
+    { path: "../fonts/thmanyahsans-Medium.otf", weight: "500", style: "normal" },
+    { path: "../fonts/thmanyahsans-Bold.otf", weight: "700", style: "normal" },
+  ],
 });
 
-// Serif display face reserved for headings (paired with the gold heading color).
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
-  subsets: ["latin"],
-});
-
-// Arabic fallback: Geist/Playfair have no Arabic glyphs, so Arabic text
-// (e.g. category or product names) falls through to IBM Plex Sans Arabic.
-const plexArabic = IBM_Plex_Sans_Arabic({
-  variable: "--font-arabic",
-  subsets: ["arabic"],
-  weight: ["400", "500", "600", "700"],
+// Thmanyah Serif Display for page headings (paired with the gold heading colour).
+const thmanyahSerif = localFont({
+  variable: "--font-thmanyah-serif",
+  display: "swap",
+  src: [{ path: "../fonts/thmanyahserifdisplay-Bold.otf", weight: "700", style: "normal" }],
 });
 
 export const metadata: Metadata = {
@@ -57,9 +54,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${playfair.variable} ${plexArabic.variable} h-full antialiased`}
+      className={`${thmanyahSans.variable} ${thmanyahSerif.variable} h-full antialiased`}
     >
-      <body className="min-h-full bg-ink text-cream">{children}</body>
+      <body className="min-h-full bg-ink text-cream">
+        <Offline />
+        {children}
+      </body>
     </html>
   );
 }

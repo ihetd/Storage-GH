@@ -39,9 +39,9 @@
   --color-warn-edge: #78350f;
   --color-ok: #34d399;
   --color-ok-edge: #064e3b;
-  --font-sans: var(--font-geist-sans), var(--font-arabic);
+  --font-sans: var(--font-thmanyah-sans);
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  --font-display: var(--font-playfair), var(--font-arabic);
+  --font-display: var(--font-thmanyah-serif), var(--font-thmanyah-sans);
 }
 
 html {
