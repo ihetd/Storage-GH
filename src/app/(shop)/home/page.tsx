@@ -15,8 +15,8 @@ export default async function ShopHome() {
       <section className="bg-maroon">
         <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-6 px-4 py-12 text-center sm:flex-row sm:justify-between sm:px-8 sm:py-16 sm:text-start">
           <div>
-            <h1 className="text-4xl font-bold leading-tight text-cream sm:text-6xl">لبس جم عراقي</h1>
-            <p className="mt-3 text-lg text-cream/85">أسود ونظيف. تتمرن بيه وتطلع بيه.</p>
+            <h1 className="text-4xl font-bold leading-tight text-cream sm:text-6xl">ملابس رياضية</h1>
+            <p className="mt-3 text-lg text-cream/85">للتمرين وللخروج.</p>
             {newest.length > 0 ? (
               <Link
                 href="#new"
@@ -39,11 +39,11 @@ export default async function ShopHome() {
       </section>
 
       {all.length === 0 ? (
-        <p className="px-4 py-24 text-center text-lg text-cream/80">المنتجات تنزل قريباً.</p>
+        <p className="px-4 py-24 text-center text-lg text-cream/80">المنتجات قريباً.</p>
       ) : (
         <>
           <div id="new" className="scroll-mt-32">
-            <ProductRow title="وصل جديد" cards={newest} priority />
+            <ProductRow title="وصل حديثاً" cards={newest} priority />
           </div>
           {categories.map((c) => (
             <ProductRow

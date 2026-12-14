@@ -37,7 +37,7 @@ export default async function SearchPage({
         </button>
       </form>
       {q && cards.length === 0 ? (
-        <p className="mt-10 text-cream/80">ما لكينا شي بهذا الاسم. جرّب كلمة ثانية.</p>
+        <p className="mt-10 text-cream/80">لا توجد نتائج. جرّب كلمة أخرى.</p>
       ) : null}
       <ul className="mt-8 grid grid-cols-2 gap-x-2 gap-y-8 sm:grid-cols-3 sm:gap-x-3 lg:grid-cols-4">
         {cards.map((c) => (

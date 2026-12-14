@@ -4,7 +4,7 @@ import { ShopHeader } from "@/components/shop/header";
 // The public store (gymhood.cc): Arabic, right to left, no sign-in.
 export const metadata: Metadata = {
   title: { default: "جم هود · GYMHOOD", template: "%s · جم هود" },
-  description: "جم هود، لبس جم عراقي. اطلب أونلاين والدفع عند الاستلام.",
+  description: "جم هود، ملابس رياضية. اطلب أونلاين والدفع عند الاستلام.",
   applicationName: "GYMHOOD",
   manifest: null,
   appleWebApp: { capable: false },

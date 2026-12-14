@@ -26,7 +26,7 @@ export function ProductCard({ card, sizes, priority }: { card: ShopCard; sizes: 
         ) : null}
         {card.soldOut ? (
           <span className="absolute bottom-3 start-3 rounded-sm bg-ink/85 px-2 py-1 text-xs font-medium text-cream">
-            خلص
+            نفد
           </span>
         ) : card.isNew ? (
           <span className="absolute bottom-3 start-3 rounded-sm bg-cream px-2 py-1 text-xs font-medium text-ink">

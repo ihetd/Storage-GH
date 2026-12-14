@@ -13,9 +13,9 @@ import type { ActionResult } from "./types";
 // up again here, and only variant ids and quantities are taken from the cart.
 
 const orderSchema = z.object({
-  name: z.string().trim().min(2, "اكتب اسمك.").max(80),
+  name: z.string().trim().min(2, "اكتب الاسم.").max(80),
   phone: z.string().trim().min(1, "اكتب رقم الموبايل.").max(30),
-  governorate: z.enum(GOVERNORATES, { message: "اختار المحافظة." }),
+  governorate: z.enum(GOVERNORATES, { message: "اختر المحافظة." }),
   address: z.string().trim().min(4, "اكتب العنوان: المنطقة وأقرب نقطة دالة.").max(300),
   note: z.string().trim().max(300).optional(),
   // Hidden field no person fills in; simple bots do.
@@ -45,7 +45,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const data = parsed.data;
 
   const phone = normalizeIraqiPhone(data.phone);
-  if (!phone) return { ok: false, error: "رقم الموبايل مو صحيح. مثال: 07712345678" };
+  if (!phone) return { ok: false, error: "رقم الموبايل غير صحيح. مثال: 07712345678" };
 
   // The same variant twice in the request counts as one line.
   const wanted = new Map<string, number>();
@@ -56,7 +56,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     where: { phone, createdAt: { gt: new Date(Date.now() - 3_600_000) } },
   });
   if (recent >= 3) {
-    return { ok: false, error: "وصلتنا طلباتك. إذا تحتاج شي راسلنا على الواتساب." };
+    return { ok: false, error: "استلمنا طلباتك. للمساعدة راسلنا على الواتساب." };
   }
 
   const variants = await prisma.productVariant.findMany({
@@ -74,7 +74,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     const found = new Set(variants.map((v) => v.id));
     return {
       ok: false,
-      error: "بعض المنتجات ما عادت متوفرة. شلناها من سلتك.",
+      error: "بعض المنتجات لم تعد متوفرة وتمت إزالتها من السلة.",
       soldOut: [...wanted.keys()].filter((id) => !found.has(id)),
     };
   }
@@ -138,7 +138,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     if (e instanceof SoldOut) {
       return {
         ok: false,
-        error: "قياس من سلتك خلص هسه. شلناه من السلة، راجعها وكمّل.",
+        error: "أحد القياسات نفد وتمت إزالته من السلة. راجع السلة ثم أكمل الطلب.",
         soldOut: [e.variantId],
       };
     }

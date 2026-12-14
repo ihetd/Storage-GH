@@ -18,7 +18,7 @@ export function CartView({ deliveryFee }: { deliveryFee: number }) {
           href="/"
           className="mt-6 inline-flex min-h-12 items-center rounded-sm bg-cream px-7 text-base font-bold text-ink transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
         >
-          تسوّق هسه
+          تسوّق الآن
         </Link>
       </div>
     );
@@ -62,7 +62,7 @@ export function CartView({ deliveryFee }: { deliveryFee: number }) {
                     type="button"
                     className={step}
                     onClick={() => setQty(l.variantId, l.qty - 1)}
-                    aria-label={`نقّص ${l.title}`}
+                    aria-label={`إنقاص ${l.title}`}
                   >
                     −
                   </button>
@@ -73,7 +73,7 @@ export function CartView({ deliveryFee }: { deliveryFee: number }) {
                     type="button"
                     className={step}
                     onClick={() => setQty(l.variantId, l.qty + 1)}
-                    aria-label={`زيّد ${l.title}`}
+                    aria-label={`زيادة ${l.title}`}
                   >
                     +
                   </button>
@@ -116,7 +116,7 @@ export function CartView({ deliveryFee }: { deliveryFee: number }) {
           href="/checkout"
           className="mt-5 inline-flex min-h-14 w-full items-center justify-center rounded-sm bg-cream px-6 text-base font-bold text-ink transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
         >
-          كمّل الطلب
+          إتمام الطلب
         </Link>
         <p className="mt-3 text-center text-sm text-olive">الدفع عند الاستلام</p>
       </section>

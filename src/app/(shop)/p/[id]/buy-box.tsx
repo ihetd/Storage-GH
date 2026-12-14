@@ -78,7 +78,7 @@ export function BuyBox({
       </fieldset>
 
       <p role="alert" className="mt-3 min-h-6 text-sm text-warn">
-        {needSize ? "اختار القياس أول." : ""}
+        {needSize ? "اختر القياس أولاً." : ""}
       </p>
 
       <button
@@ -87,7 +87,7 @@ export function BuyBox({
         disabled={soldOut}
         className="mt-1 inline-flex min-h-14 w-full items-center justify-center rounded-sm bg-cream px-6 text-base font-bold text-ink transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:bg-raised disabled:text-cream/50"
       >
-        {soldOut ? "خلص" : "أضف للسلة"}
+        {soldOut ? "نفد" : "أضف للسلة"}
       </button>
 
       <div aria-live="polite" className="mt-3 min-h-12">
@@ -96,7 +96,7 @@ export function BuyBox({
             href="/cart"
             className="inline-flex min-h-12 w-full items-center justify-center rounded-sm border border-gold/60 px-6 text-base font-medium text-gold transition hover:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60"
           >
-            انضاف للسلة. شوف السلة
+            تمت الإضافة. عرض السلة
           </Link>
         ) : null}
       </div>

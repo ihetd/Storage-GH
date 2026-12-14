@@ -21,13 +21,13 @@ export function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
   if (done) {
     return (
       <div className="mt-8 max-w-xl" role="status">
-        <h2 className="text-2xl font-bold text-gold">وصل طلبك</h2>
+        <h2 className="text-2xl font-bold text-gold">تم استلام طلبك</h2>
         <p className="mt-3 text-lg text-cream">
           رقم الطلب <bdi dir="ltr" className="font-bold tabular-nums">#{done.number}</bdi>
         </p>
         <p className="mt-2 text-cream/85">
-          المبلغ عند الاستلام <bdi className="tabular-nums">{formatPrice(done.total)}</bdi>. راح نتواصل وياك
-          على الواتساب نأكد الطلب.
+          المبلغ عند الاستلام <bdi className="tabular-nums">{formatPrice(done.total)}</bdi>. سنتواصل معك
+          على الواتساب لتأكيد الطلب.
         </p>
         <Link
           href="/"
@@ -44,7 +44,7 @@ export function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
       <div className="mt-10">
         <p className="text-lg text-cream/85">سلتك فارغة.</p>
         <Link href="/" className="mt-4 inline-block text-gold underline underline-offset-4">
-          تسوّق هسه
+          تسوّق الآن
         </Link>
       </div>
     );
@@ -72,7 +72,7 @@ export function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
           setError(res.error);
         }
       } catch {
-        setError("ما كدرنا نرسل الطلب. تأكد من النت وحاول مرة ثانية.");
+        setError("تعذّر إرسال الطلب. تحقق من الاتصال وحاول مرة أخرى.");
       }
     });
   }
@@ -108,7 +108,7 @@ export function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
           </label>
           <select id="governorate" name="governorate" required defaultValue="" className={field}>
             <option value="" disabled>
-              اختار المحافظة
+              اختر المحافظة
             </option>
             {GOVERNORATES.map((g) => (
               <option key={g} value={g}>
@@ -180,7 +180,7 @@ export function CheckoutForm({ deliveryFee }: { deliveryFee: number }) {
           disabled={pending}
           className="mt-4 inline-flex min-h-14 w-full items-center justify-center rounded-sm bg-cream px-6 text-base font-bold text-ink transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60 focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-wait disabled:opacity-70"
         >
-          {pending ? "دا نرسل الطلب" : "أكّد الطلب"}
+          {pending ? "جارٍ إرسال الطلب" : "تأكيد الطلب"}
         </button>
         <p className="mt-3 text-center text-sm text-olive">الدفع عند الاستلام</p>
       </section>
