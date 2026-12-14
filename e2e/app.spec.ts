@@ -307,3 +307,20 @@ test("phone: bottom tab bar switches pages and a long debt note shows in full", 
   await bar.getByRole("link", { name: "Stock" }).click();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("monthly report is closed to admins without money access", async ({ page }) => {
+  await login(page, "admin");
+  await page.goto("/money/report");
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("monthly report: this month matches the Money page", async ({ page }) => {
+  await login(page, "admingg");
+  await page.goto("/money");
+  const net = (await page.locator("dt", { hasText: "Net" }).locator("..").locator("dd").innerText()).trim();
+  await page.getByRole("link", { name: "Monthly report" }).click();
+  await expect(page.getByRole("heading", { name: "Monthly report" })).toBeVisible();
+  const first = page.locator("li").first();
+  await expect(first.getByText("so far")).toBeVisible();
+  await expect(first.getByText(net, { exact: true })).toBeVisible();
+});
