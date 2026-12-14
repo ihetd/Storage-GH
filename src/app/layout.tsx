@@ -9,9 +9,9 @@ const thmanyahSans = localFont({
   variable: "--font-thmanyah-sans",
   display: "swap",
   src: [
-    { path: "../fonts/thmanyahsans-Regular.otf", weight: "400", style: "normal" },
-    { path: "../fonts/thmanyahsans-Medium.otf", weight: "500", style: "normal" },
-    { path: "../fonts/thmanyahsans-Bold.otf", weight: "700", style: "normal" },
+    { path: "../fonts/thmanyahsans-Regular.woff2", weight: "400", style: "normal" },
+    { path: "../fonts/thmanyahsans-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../fonts/thmanyahsans-Bold.woff2", weight: "700", style: "normal" },
   ],
 });
 
@@ -19,7 +19,7 @@ const thmanyahSans = localFont({
 const thmanyahSerif = localFont({
   variable: "--font-thmanyah-serif",
   display: "swap",
-  src: [{ path: "../fonts/thmanyahserifdisplay-Bold.otf", weight: "700", style: "normal" }],
+  src: [{ path: "../fonts/thmanyahserifdisplay-Bold.woff2", weight: "700", style: "normal" }],
 });
 
 export const metadata: Metadata = {

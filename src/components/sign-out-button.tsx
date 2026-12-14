@@ -11,7 +11,7 @@ export function SignOutButton() {
           caches.keys().then((keys) => keys.filter((k) => k.startsWith("pages-")).forEach((k) => caches.delete(k)));
         }
       }}
-      className="rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-cream/80 transition hover:border-gold/40 hover:text-cream"
+      className="min-h-10 rounded-md border border-edge px-3 py-1.5 text-sm font-medium text-cream/80 transition hover:border-gold/40 hover:text-cream"
     >
       Sign out
     </button>

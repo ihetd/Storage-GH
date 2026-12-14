@@ -12,7 +12,7 @@ import {
   PARTNERS,
   todayBaghdad,
 } from "@/lib/money";
-import { EntryForm, EntryRow, OpeningBalanceForm, RepayButton } from "./money-forms";
+import { EntryRow, OpeningBalanceForm, QuickAdd, RepayButton } from "./money-forms";
 
 export const metadata = { title: "Money · GymHood Storage" };
 
@@ -146,6 +146,8 @@ export default async function MoneyPage({
         </p>
       </Card>
 
+      <QuickAdd inChoices={inChoices} outChoices={outChoices} today={today} />
+
       {owed.map((o) => (
         <section key={o.name} data-testid={`owed-${o.name}`}>
         <Card>
@@ -179,16 +181,6 @@ export default async function MoneyPage({
         </section>
       ))}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <h2 className="mb-3 text-sm font-semibold text-cream">+ Money in</h2>
-          <EntryForm direction="IN" categories={inChoices} today={today} />
-        </Card>
-        <Card>
-          <h2 className="mb-3 text-sm font-semibold text-cream">− Money out</h2>
-          <EntryForm direction="OUT" categories={outChoices} today={today} />
-        </Card>
-      </div>
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-2">
@@ -264,13 +256,18 @@ export default async function MoneyPage({
         ))
       )}
 
-      <Card>
-        <h2 className="mb-3 text-sm font-semibold text-cream">Opening balance</h2>
-        <OpeningBalanceForm
-          openingBalance={settings?.openingBalance ?? 0}
-          openingDate={openingDate ? dayKey(openingDate) : ""}
-        />
-      </Card>
+      <details className="group rounded-xl border border-edge bg-surface">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-cream">
+          Opening balance
+          <span className="text-cream/50 transition group-open:rotate-180">⌄</span>
+        </summary>
+        <div className="border-t border-edge p-4">
+          <OpeningBalanceForm
+            openingBalance={settings?.openingBalance ?? 0}
+            openingDate={openingDate ? dayKey(openingDate) : ""}
+          />
+        </div>
+      </details>
     </div>
   );
 }
