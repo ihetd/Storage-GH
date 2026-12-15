@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { logout } from "@/lib/actions/auth";
-import { canAccessDashboard } from "@/lib/roles";
+import { canAccessDashboard, canAdjustStock } from "@/lib/roles";
 import type { SessionUser } from "@/lib/rbac";
 import { RoleBadge } from "@/components/role-badge";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -9,6 +9,8 @@ import { NavLinks, TabBar } from "@/components/nav-links";
 export function Nav({ user }: { user: SessionUser }) {
   const links = [
     { href: "/", label: "Stock" },
+    // Whoever may change stock may handle orders: confirming one changes stock.
+    ...(canAdjustStock(user.role) ? [{ href: "/orders", label: "Orders" }] : []),
     ...(canAccessDashboard(user.role) ? [{ href: "/dashboard", label: "Dashboard" }] : []),
     ...(user.moneyAccess ? [{ href: "/money", label: "Money" }] : []),
   ];

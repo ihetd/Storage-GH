@@ -268,6 +268,8 @@ model MoneyRepayment {
 }
 
 enum OrderStatus {
+  // Read from a message and waiting for a person to check it. Holds no stock.
+  DRAFT
   NEW
   CONFIRMED
   SHIPPED
@@ -276,31 +278,63 @@ enum OrderStatus {
   RETURNED
 }
 
-// An order from the public store. Cash on delivery only. Stock is taken the
-// moment the order is placed and given back if it is cancelled or returned
-// (stockReturned guards against giving it back twice).
+// Where an order came from.
+enum OrderSource {
+  STORE
+  TELEGRAM
+  MANUAL
+}
+
+// One order, whatever its origin. Cash on delivery only.
+//
+// A store order takes stock the moment it is placed. A Telegram or pasted
+// order starts as a DRAFT holding no stock, and takes it only when a person
+// confirms it. stockTaken and stockReturned record which of those has
+// happened, so stock can never be taken or given back twice.
 model Order {
   id            String      @id @default(cuid())
   /// Short number the customer and staff can say out loud.
   number        Int         @unique @default(autoincrement())
   status        OrderStatus @default(NEW)
+  source        OrderSource @default(STORE)
+  /// DEFAULT, EXCHANGE or RETURN, as the delivery company names them.
+  type          String      @default("DEFAULT")
   customerName  String
   /// Normalised to 07XXXXXXXXX.
   phone         String
+  phone2        String?
   governorate   String
+  area          String?
   address       String
   note          String?
   /// Whole Iraqi dinars, fixed at the time of the order.
   subtotal      Int
   deliveryFee   Int
   total         Int
+  stockTaken    Boolean     @default(false)
   stockReturned Boolean     @default(false)
+
+  /// The message exactly as it arrived, kept beside the fields read from it.
+  rawMessage        String?
+  /// What the message called the product, before a person picked real items.
+  productText       String?
+  /// Things a person must check before confirming (codes from the parser).
+  issues            String[]
+  /// The Telegram message this came from. Unique, so the same message can
+  /// never become two orders however often Telegram redelivers it.
+  telegramChatId    BigInt?
+  telegramMessageId Int?
+  /// Set when the order has gone out in a delivery-company file.
+  exportedAt        DateTime?
+  confirmedById     String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
   items OrderItem[]
 
+  @@unique([telegramChatId, telegramMessageId])
   @@index([createdAt])
+  @@index([status, createdAt])
   @@index([phone, createdAt])
 }
 

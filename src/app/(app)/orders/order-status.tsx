@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { setOrderStatus } from "@/lib/actions/shop-orders";
+import { setOrderStatus } from "@/lib/actions/orders";
 import { inputClass } from "@/components/ui";
 
 const LABELS: Record<string, string> = {
-  NEW: "New",
+  NEW: "New (from the store)",
   CONFIRMED: "Confirmed",
   SHIPPED: "With delivery",
   DELIVERED: "Delivered",
@@ -40,7 +40,7 @@ export function OrderStatus({ id, status, locked }: { id: string; status: string
             if (res.error) setError(res.error);
           });
         }}
-        className={`${inputClass} sm:w-52`}
+        className={`${inputClass} sm:w-56`}
       >
         {Object.entries(LABELS).map(([value, text]) => (
           <option key={value} value={value} disabled={locked && value !== "CANCELLED" && value !== "RETURNED"}>
@@ -48,7 +48,7 @@ export function OrderStatus({ id, status, locked }: { id: string; status: string
           </option>
         ))}
       </select>
-      {error ? <p className="mt-1 text-sm text-danger">{error}</p> : null}
+      {error ? <p className="mt-1 text-sm text-warn">{error}</p> : null}
     </div>
   );
 }

@@ -6,7 +6,6 @@ import { clsx } from "clsx";
 
 const tabs = [
   { href: "/dashboard", label: "Overview", exact: true },
-  { href: "/dashboard/orders", label: "Orders" },
   { href: "/dashboard/store", label: "Store" },
   { href: "/dashboard/products", label: "Products" },
   { href: "/dashboard/categories", label: "Categories" },

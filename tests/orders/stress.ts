@@ -1,0 +1,229 @@
+// 1,000 random order scenarios against the local database, checking after
+// every batch that stock and orders still agree.
+//
+//   npx tsx tests/orders/stress.ts [seed]
+//
+// It refuses to run against anything but a local database, and works only on
+// products it creates itself (named "FUZZ …"), which it removes at the end.
+
+import { prisma } from "@/lib/prisma";
+import { DELIVERY_FORMATS, buildDeliveryFile } from "@/lib/orders/export";
+import { orderProblems } from "@/lib/orders/rules";
+import { changeStatus, confirmDraft, createDraft, type DraftInput } from "@/lib/orders/service";
+
+const url = process.env.DATABASE_URL ?? "";
+if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
+  console.error("Refusing to run: DATABASE_URL is not a local database.");
+  process.exit(2);
+}
+
+// Small seeded generator, so a failing run can be repeated exactly.
+let seed = Number(process.argv[2] ?? 20261215);
+const rnd = () => {
+  seed = (seed * 1664525 + 1013904223) % 4294967296;
+  return seed / 4294967296;
+};
+const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
+const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
+
+const failures: string[] = [];
+const fail = (m: string) => {
+  if (failures.length < 30) failures.push(m);
+};
+
+const CHAT = BigInt(-1009990001);
+let messageId = 1;
+
+function draft(overrides: Partial<DraftInput> = {}): DraftInput {
+  return {
+    source: "TELEGRAM",
+    rawMessage: "fuzz",
+    phone: "9647712345678",
+    phone2: null,
+    province: "بغداد",
+    area: "المنصور",
+    address: "قرب المول",
+    note: null,
+    productText: "هودي",
+    price: 25000,
+    type: "DEFAULT",
+    issues: [],
+    telegram: { chatId: CHAT, messageId: messageId++ },
+    ...overrides,
+  };
+}
+
+async function main() {
+  await cleanup();
+  const user = await prisma.user.findFirstOrThrow({ select: { id: true } });
+  const category = await prisma.category.create({ data: { name: `FUZZ ${Date.now()}` } });
+  const START = 40;
+  const variantIds: string[] = [];
+  for (let p = 0; p < 4; p++) {
+    const product = await prisma.product.create({
+      data: {
+        name: `FUZZ product ${p}`,
+        categoryId: category.id,
+        variants: { create: ["S", "M", "L"].map((label, i) => ({ label, sortOrder: i, quantity: START })) },
+      },
+      include: { variants: true },
+    });
+    variantIds.push(...product.variants.map((v) => v.id));
+  }
+
+  const goodFields = { phone: "07712345678", governorate: "بغداد", address: "قرب المول", type: "DEFAULT" };
+  let scenarios = 0;
+  const count: Record<string, number> = {};
+  const tally = (k: string) => (count[k] = (count[k] ?? 0) + 1);
+
+  for (let round = 0; round < 100; round++) {
+    // Ten scenarios run at the same moment, to provoke races.
+    await Promise.all(
+      Array.from({ length: 10 }, async () => {
+        scenarios++;
+        const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel"]);
+        tally(kind);
+        const items = Array.from({ length: int(1, 3) }, () => ({ variantId: pick(variantIds), qty: int(1, 3) }));
+
+        if (kind === "duplicate") {
+          const d = draft();
+          const [a, b, c] = await Promise.all([createDraft(d), createDraft(d), createDraft(d)]);
+          if (new Set([a.id, b.id, c.id]).size !== 1) fail("the same Telegram message became more than one order");
+          if ([a, b, c].filter((x) => x.created).length !== 1) fail("duplicate delivery: 'created' was not true exactly once");
+          return;
+        }
+
+        const { id } = await createDraft(draft());
+
+        if (kind === "bad") {
+          const bad = pick([
+            { ...goodFields, price: null },
+            { ...goodFields, price: 0 },
+            { ...goodFields, price: 500 },
+            { ...goodFields, price: 25000, phone: "12345" },
+            { ...goodFields, price: 25000, governorate: " " },
+            { ...goodFields, price: 25000, address: "" },
+          ]);
+          const res = await confirmDraft(id, { ...bad, items }, user.id);
+          if (res.ok) fail(`a bad order was confirmed: ${JSON.stringify(bad)}`);
+          const none = await confirmDraft(id, { ...goodFields, price: 25000, items: [] }, user.id);
+          if (none.ok) fail("an order with no items was confirmed");
+          return;
+        }
+
+        if (kind === "draft-cancel") {
+          const res = await changeStatus(id, "CANCELLED");
+          if (!res.ok) fail("could not cancel a draft");
+          const again = await confirmDraft(id, { ...goodFields, price: 25000, items }, user.id);
+          if (again.ok) fail("a cancelled draft was confirmed");
+          return;
+        }
+
+        if (kind === "oversell") {
+          const res = await confirmDraft(id, { ...goodFields, price: 25000, items: [{ variantId: pick(variantIds), qty: 50 }] }, user.id);
+          if (res.ok) fail("an order for more than the shelf holds was confirmed");
+          const o = await prisma.order.findUniqueOrThrow({ where: { id }, select: { status: true, stockTaken: true } });
+          if (o.status !== "DRAFT" || o.stockTaken) fail("a failed confirm left the order changed");
+          return;
+        }
+
+        if (kind === "double-confirm") {
+          const input = { ...goodFields, price: 30000, items };
+          const results = await Promise.all([confirmDraft(id, input, user.id), confirmDraft(id, input, user.id), confirmDraft(id, input, user.id)]);
+          if (results.filter((r) => r.ok).length > 1) fail("one draft was confirmed more than once");
+          return;
+        }
+
+        const res = await confirmDraft(id, { ...goodFields, price: int(5, 90) * 1000, items }, user.id);
+        if (!res.ok) return; // legitimately sold out
+        if (kind === "cancel") {
+          const c = await changeStatus(id, pick(["CANCELLED", "RETURNED"] as const));
+          if (!c.ok) fail("could not cancel a confirmed order");
+        } else if (kind === "double-cancel") {
+          await Promise.all([changeStatus(id, "CANCELLED"), changeStatus(id, "RETURNED"), changeStatus(id, "CANCELLED")]);
+          const back = await changeStatus(id, "CONFIRMED");
+          if (back.ok) fail("a cancelled order was re-opened after its stock went back");
+        }
+      }),
+    );
+
+    // --- the books must balance after every round ---------------------------
+    const [variants, held] = await Promise.all([
+      prisma.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, quantity: true } }),
+      prisma.orderItem.groupBy({
+        by: ["productVariantId"],
+        where: { productVariantId: { in: variantIds }, order: { stockTaken: true, stockReturned: false } },
+        _sum: { qty: true },
+      }),
+    ]);
+    const heldBy = new Map(held.map((h) => [h.productVariantId, h._sum.qty ?? 0]));
+    for (const v of variants) {
+      if (v.quantity < 0) fail(`stock went negative (${v.quantity})`);
+      const expected = START - (heldBy.get(v.id) ?? 0);
+      if (v.quantity !== expected) fail(`round ${round}: shelf says ${v.quantity}, orders say ${expected}`);
+    }
+  }
+
+  // Every stock movement must be written down, and add up.
+  const moves = await prisma.stockAdjustment.groupBy({ by: ["productVariantId"], where: { productVariantId: { in: variantIds } }, _sum: { delta: true } });
+  const final = await prisma.productVariant.findMany({ where: { id: { in: variantIds } }, select: { id: true, quantity: true } });
+  for (const v of final) {
+    const sum = moves.find((m) => m.productVariantId === v.id)?._sum.delta ?? 0;
+    if (START + sum !== v.quantity) fail(`history does not add up: start ${START} + moves ${sum} != ${v.quantity}`);
+  }
+
+  // No order may be both untouched and holding stock, or returned without having taken.
+  const odd = await prisma.order.count({
+    where: { telegramChatId: CHAT, OR: [{ status: "DRAFT", stockTaken: true }, { stockReturned: true, stockTaken: false }, { status: "CONFIRMED", stockTaken: false }] },
+  });
+  if (odd) fail(`${odd} orders are in an impossible state`);
+
+  // The export must contain every confirmed order and nothing with a problem.
+  const confirmed = await prisma.order.findMany({
+    where: { telegramChatId: CHAT, status: "CONFIRMED" },
+    select: { id: true, number: true, type: true, customerName: true, phone: true, phone2: true, governorate: true, area: true, address: true, note: true, total: true, items: { select: { title: true, subtitle: true, size: true, qty: true, price: true } } },
+  });
+  // Column of the amount to collect in each company's file.
+  const PRICE_COLUMN: Record<string, number> = { prime: 7, boxy: 9 };
+  for (const format of DELIVERY_FORMATS) {
+    const file = buildDeliveryFile(confirmed, format);
+    for (const row of file.rows) {
+      const price = row[PRICE_COLUMN[format.id]];
+      if (!(typeof price === "number" && price >= 1000)) fail(`${format.name}: the file holds a row with price "${price}"`);
+    }
+    if (file.skipped.length) fail(`${format.name}: ${file.skipped.length} confirmed orders failed the export check`);
+    if (file.includedIds.length !== confirmed.length) fail(`${format.name}: the export dropped a confirmed order`);
+  }
+
+  await cleanup();
+  console.log(`scenarios: ${scenarios}`, JSON.stringify(count));
+  console.log(`confirmed orders checked in export: ${confirmed.length}`);
+  if (failures.length) {
+    console.log(`FAILED (${failures.length}):`);
+    for (const f of failures) console.log(" -", f);
+    process.exitCode = 1;
+  } else console.log("PASS: stock, history, order states and export all agree.");
+}
+
+async function cleanup() {
+  await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
+  await prisma.product.deleteMany({ where: { name: { startsWith: "FUZZ product" } } });
+  await prisma.category.deleteMany({ where: { name: { startsWith: "FUZZ " } } });
+}
+
+// A second set of checks that needs no database: the rules themselves.
+function ruleChecks() {
+  const base = { type: "DEFAULT", total: 25000, phone: "07712345678", governorate: "بغداد", address: "x", itemCount: 1 };
+  const expectBad = [{ total: null }, { total: 0 }, { total: 999 }, { total: -5 }, { total: 2.5 }, { phone: "" }, { phone: "0771234567" }, { governorate: "" }, { address: " " }, { itemCount: 0 }];
+  for (const e of expectBad) if (!orderProblems({ ...base, ...e }).length) fail(`rule accepted ${JSON.stringify(e)}`);
+  if (orderProblems(base).length) fail("rule rejected a good order");
+  if (orderProblems({ ...base, type: "EXCHANGE", total: 0 }).length) fail("rule rejected a zero-price exchange");
+}
+
+ruleChecks();
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());
