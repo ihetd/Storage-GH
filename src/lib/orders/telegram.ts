@@ -63,7 +63,11 @@ export async function setReaction(
       }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) console.error("telegram setMessageReaction failed", res.status);
+    if (!res.ok) {
+      // Telegram says why in "description" (e.g. REACTION_INVALID); it never holds the token.
+      const why = await res.json().then((j: { description?: unknown }) => String(j.description ?? "").slice(0, 120), () => "");
+      console.error("telegram setMessageReaction failed", res.status, why, emoji);
+    }
     return res.ok;
   } catch (e) {
     console.error("telegram setMessageReaction error", e instanceof Error ? e.name : "unknown");
