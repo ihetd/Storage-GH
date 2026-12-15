@@ -1,0 +1,63 @@
+// Which stock names look closest to what a message called the product.
+// A suggestion only: a person still picks the product and the size.
+
+export type Named = { id: string; name: string };
+
+/** Same spelling for the letters people type interchangeably. */
+function plain(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[ً-ْـ]/g, "") // marks and the stretch line
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+function words(s: string): string[] {
+  return plain(s)
+    .split(" ")
+    .map((w) => (w.length > 3 && w.startsWith("ال") ? w.slice(2) : w))
+    .filter((w) => w.length > 1 && !/^\d+$/.test(w) && !SIZES.has(w));
+}
+
+const SIZES = new Set(["xs", "s", "m", "l", "xl", "xxl", "2xl", "3xl", "x"]);
+
+/**
+ * The closest stock names for one message, best first.
+ * `text` is the product part of the message; several products are joined
+ * with " + ". A name is offered only when at least two of its words match
+ * (or the message used a single word), so one shared colour is not enough.
+ */
+export function closestProducts<T extends Named>(text: string | null | undefined, catalog: T[], max = 4): T[] {
+  if (!text) return [];
+  const names = catalog.map((p) => ({ p, w: new Set(words(p.name)) }));
+  // A word that appears in many names says little; a rare one says a lot.
+  const seen = new Map<string, number>();
+  for (const n of names) for (const w of n.w) seen.set(w, (seen.get(w) ?? 0) + 1);
+
+  const best = new Map<T, number>();
+  for (const part of text.split("+")) {
+    const asked = [...new Set(words(part))];
+    if (asked.length === 0) continue;
+    for (const n of names) {
+      let hits = 0;
+      let score = 0;
+      for (const w of asked) {
+        if (n.w.has(w)) {
+          hits += 1;
+          score += 1 / (seen.get(w) ?? 1);
+        }
+      }
+      if (hits === 0 || (hits < 2 && asked.length > 1)) continue;
+      // Prefer the name that covers the message and has little left over.
+      const total = hits + score - (n.w.size - hits) * 0.1;
+      if (total > (best.get(n.p) ?? -Infinity)) best.set(n.p, total);
+    }
+  }
+  return [...best.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].name.localeCompare(b[0].name))
+    .slice(0, max)
+    .map(([p]) => p);
+}
