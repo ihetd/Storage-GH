@@ -201,7 +201,29 @@ for (const { msg, issue } of MUST_FLAG) {
   const p = parseOrderMessage(msg);
   if (!p.issues.includes(issue)) { pinnedFailed++; console.log("FAIL: expected " + issue + ", got [" + p.issues.join(",") + "]: " + JSON.stringify(msg)); }
 }
-console.log(`\nhand-written issue checks: ${CLEAN.length} clean + ${MUST_FLAG.length} must-flag, ${pinnedFailed} failed`);
+// ---- patterns that were once read wrongly, each pinned with the full expected reading ----
+const HEAD = "هودي اسود\n07712345678\n";
+const PINNED: { why: string; msg: string; province: string; area: string; address: string; flag?: IssueCode }[] = [
+  { why: "Green Zone is Baghdad, never Kirkuk's الخضراء (owner confirmed)", msg: HEAD + "المنطقة الخضراء فرع المطعم التركي\n51000", province: "بغداد", area: "المنطقة الخضراء", address: "فرع المطعم التركي" },
+  { why: "a colon makes المنطقة a label", msg: HEAD + "المنطقة: الخضراء قرب الجامع\n51000", province: "كركوك", area: "الخضراء", address: "قرب الجامع" },
+  { why: "a written province settles it", msg: HEAD + "كركوك المنطقة الخضراء\n51000", province: "كركوك", area: "الخضراء", address: "" },
+  { why: "'منطقة X' where X is another province's area must be flagged", msg: HEAD + "منطقة الحرية\nمقابل مدرسة الامل\n63 الف", province: "العمارة ميسان", area: "منطقة الحرية", address: "مقابل مدرسة الامل", flag: "province_ambiguous" },
+  { why: "a long distinctive name is not ambiguous because of its last word", msg: HEAD + "ناحية سيد احمد الرفاعي - عمارة 7 شقة 3\n111 الف", province: "العمارة ميسان", area: "ناحية سيد احمد الرفاعي", address: "عمارة 7 شقة 3" },
+  { why: "a Latin province is the province; the Arabic name beside it is its area", msg: HEAD + "salahuddin - القادسية - دار 1450\n93 الف", province: "صلاح الدين", area: "القادسية", address: "دار 1450" },
+  { why: "the province written twice does not leak into the address", msg: HEAD + "simawa، السماوة، فرع المطعم التركي\n73 الف", province: "السماوة المثنى", area: "السماوة", address: "فرع المطعم التركي" },
+  { why: "a city name alone is the province and its main area", msg: HEAD + "الكوت\nدار 1450\n118 الف", province: "الكوت واسط", area: "الكوت", address: "دار 1450" },
+  { why: "no orphan منطقة left before a landmark", msg: HEAD + "الناصرية ذي قار منطقة الحي العسكري قرب السيطرة\n27000", province: "الناصرية ذي قار", area: "الحي العسكري", address: "قرب السيطرة" },
+  { why: "no orphan منطقة left before a street", msg: HEAD + "العمارة ميسان - منطقة الحي السكني - زقاق 5 دار 12\n127000", province: "العمارة ميسان", area: "الحي السكني", address: "زقاق 5 دار 12" },
+];
+for (const t of PINNED) {
+  const p = parseOrderMessage(t.msg);
+  const flagsOk = t.flag ? p.issues.includes(t.flag) : p.issues.length === 0;
+  if (p.province !== t.province || p.area !== t.area || p.address !== t.address || !flagsOk || p.price === null || p.phone !== "9647712345678") {
+    pinnedFailed++;
+    console.log(`FAIL: ${t.why}\n   message ${JSON.stringify(t.msg)}\n   got province=${p.province} area=${p.area} address=${JSON.stringify(p.address)} issues=[${p.issues.join(",")}]`);
+  }
+}
+console.log(`\nhand-written issue checks: ${CLEAN.length} clean + ${MUST_FLAG.length} must-flag + ${PINNED.length} pinned readings, ${pinnedFailed} failed`);
 
 // ---- pass / fail ----
 // The fields where a silent mistake costs money or loses the parcel must never be silently wrong.

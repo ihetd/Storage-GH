@@ -244,6 +244,7 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
   let provinceFromArea: string | null = null; // area whose list decided the province (no explicit province)
   let areaUnverified = false; // area is a guess: a "حي …" phrase or a landmark, not a confident list match
   let govExplicit = false;
+  let provinceTypedText: string | null = null; // the province as the customer wrote it (Arabic)
   let provinceConflict = false; // a second, different province was named later in the message
   let provinceTie = false; // the area that decided the province exists in several provinces
   let provinceGuessed = false; // province taken from a landmark-position area
@@ -260,6 +261,13 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
     if (!out.province) issues.add("province_missing");
     else if (provinceConflict || provinceGuessed || (provinceTie && !govExplicit) || (provinceAliasUnsure && !areaConfirmsProvince)) issues.add("province_ambiguous");
     else if (!fix && provinceFromArea && !govExplicit && areaGovernorateCount(provinceFromArea) > 1) issues.add("province_ambiguous");
+    if (fix && !out.area && out.province && provinceTypedText) {
+      // "الكوت" alone: the province's short name is also its main city in the official list.
+      // With no other area in the message, the city is the area.
+      const typed = foldSpelling(provinceTypedText.replace(/^ال/, ""));
+      const city = (AREAS_BY_GOVERNORATE[out.province] || []).find((a) => foldSpelling(a.replace(/^ال/, "")) === typed);
+      if (city) { out.area = city; fired.add("area_choice"); }
+    }
     if (!out.area) issues.add("area_missing");
     else if (areaUnverified) issues.add("area_unverified");
     if (!out.productText) issues.add("product_missing");
@@ -554,9 +562,17 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
       if (govExplicit && out.province && govAr !== out.province) { provinceConflict = true; return true; }
       return false;
     };
+    // FIX province_guard: a province written in Latin letters ("salahuddin - القادسية") is the
+    // province. An Arabic name beside it that is one of ITS areas is then the area, even when
+    // that name is also another province's old name (القادسية = الديوانية).
+    if (fix && !(govExplicit && out.province)) {
+      const latin = matchEnglishGovernorate(work);
+      if (latin) { out.province = latin.ar; govExplicit = true; fired.add("province_guard"); }
+    }
     let govHit: string | null = null;
     let govHitPattern: RegExp | null = null;
     let govHitIndex = Infinity;
+    let govHitText: string | null = null;
     let govHitSpan: [number, number, number] | null = null; // start, end, 1 = canonical name
     for (const gov of GOV_RE) {
       let firstValid: { m: RegExpExecArray; re: RegExp } | null = null; // the original's pick: first variant in list order
@@ -577,13 +593,13 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
       if (!pick) continue;
       if (fix && firstValid && pick.re !== firstValid.re) fired.add("province_guard");
       const { m, re } = pick;
-      if (m.index < govHitIndex) { govHit = gov.ar; govHitPattern = re; govHitIndex = m.index; govHitSpan = [m.index, m.index + m[0].length, re === gov.variants[0] ? 1 : 0]; }
+      if (m.index < govHitIndex) { govHit = gov.ar; govHitPattern = re; govHitIndex = m.index; govHitText = m[0].trim(); govHitSpan = [m.index, m.index + m[0].length, re === gov.variants[0] ? 1 : 0]; }
     }
     if (fix && govHit) {
       // the province written twice, once in Latin letters ("simawa، السماوة"): the Latin
       // copy is the same province again, not part of the address
       const again = matchEnglishGovernorate(work);
-      if (again && again.ar === govHit) work = work.replace(again.re, " ").replace(/\s{2,}/g, " ").trim();
+      if (again && again.ar === govHit) { work = work.replace(again.re, " ").replace(/\s{2,}/g, " ").trim(); fired.add("province_guard"); }
     }
     if (!govHit) {
       const enHit = matchEnglishGovernorate(work);
@@ -663,7 +679,12 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
           // only when the winner is "<generic word> + <name>" and the bare name is the other
           // province's area: a longer distinctive name ("حي الجامعة الثانية") stays unflagged
           const generic = w.text.trim().match(/^(?:منطقة|المنطقة|حي|الحي|ناحية|قضاء|مدينة)\s+/);
-          tie = !!generic && !SURE_AREAS.has(w.area) && perGov.some((c) => c.gov !== w.gov && !c.weak && c.index + c.text.length === end && c.index >= w.index + generic[0].length - 1);
+          // the bare name must be the WHOLE rest of the winner ("الحرية" in "منطقة الحرية"), not
+          // just its last word ("الرفاعي" in "ناحية سيد احمد الرفاعي")
+          const lead = (t: string) => t.length - t.trimStart().length;
+          const restStart = generic ? w.index + lead(w.text) + generic[0].length : -1;
+          tie = !!generic && !SURE_AREAS.has(w.area) &&
+            perGov.some((c) => c.gov !== w.gov && !c.weak && c.index + c.text.length === end && c.index + lead(c.text) === restStart);
         }
       }
       if (cand && !cand.weak) {
@@ -696,7 +717,7 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
 
     // explicit governorate mention wins; an area-only line may set the province but never
     // overrides one that was explicitly named earlier in the message
-    if (govHit) { out.province = govHit; govExplicit = true; provinceFromArea = null; }
+    if (govHit) { out.province = govHit; govExplicit = true; provinceFromArea = null; if (govHitText) provinceTypedText = govHitText; }
     else if (areaGov && !govExplicit) { out.province = areaGov; provinceFromArea = areaFound; }
     if (areaFound) { out.area = areaFound; areaUnverified = areaFromFallback; }
 
@@ -879,11 +900,13 @@ function run(raw: string, opts: ParseOptions, trace: boolean): { order: ParsedOr
   out.address = addressParts.filter(Boolean).join(" - ");
   if (fix) {
     // an orphaned "منطقة" / "حي" whose area name was taken out ("منطقة [الحي العسكري] قرب السيطرة")
+    const addressBefore = out.address;
     out.address = out.address
-      .replace(/(^|\s)(?:منطقة|المنطقة|حي|الحي)(?=\s+(?:قرب|مقابل|خلف|مجاور|جنب|بجانب)(?:\s|$))/g, "$1")
+      .replace(/(^|\s)(?:منطقة|المنطقة|حي|الحي)(?=\s+(?:قرب|مقابل|خلف|مجاور|جنب|بجانب|زقاق|محلة|شارع|دار|بناية|عمارة|شقة|فرع|تقاطع|الطابق|-)(?:\s|$))/g, "$1")
       .replace(/(^|\s)(?:منطقة|المنطقة|حي|الحي)\s*$/g, "$1")
       .replace(/\s{2,}/g, " ")
       .trim();
+    if (out.address !== addressBefore) fired.add("line_cleanup");
   }
 
   applyAreaAliases(out, text, areaAliases);
