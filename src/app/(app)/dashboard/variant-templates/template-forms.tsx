@@ -129,11 +129,11 @@ export function TemplateRow({ template }: { template: Template }) {
           ))}
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-3">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-3">
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="text-xs font-medium text-gold hover:underline"
+          className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-gold hover:underline sm:min-h-0 sm:px-0 sm:text-xs"
         >
           Edit
         </button>

@@ -27,7 +27,7 @@ export default async function CategoriesPage() {
       {categories.length === 0 ? (
         <EmptyState>No categories yet. Add your first one above.</EmptyState>
       ) : (
-        <Card className="p-0">
+        <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-cream/60">

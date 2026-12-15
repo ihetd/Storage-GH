@@ -71,3 +71,13 @@ body {
   text-transform: uppercase;
   color: var(--color-olive);
 }
+
+/* Phones: iOS zooms the whole page into any field whose text is under 16px
+   and leaves it zoomed, so the page looks shifted. 16px stops that. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}

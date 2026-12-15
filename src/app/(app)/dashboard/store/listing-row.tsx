@@ -99,7 +99,7 @@ export function ListingRow({ listing }: { listing: Listing }) {
         />
       </div>
       <details className="sm:col-span-3">
-        <summary className="cursor-pointer text-xs text-olive hover:text-cream">Description</summary>
+        <summary className="cursor-pointer py-3 text-sm text-olive hover:text-cream sm:py-0 sm:text-xs">Description</summary>
         <textarea
           name="shopDescription"
           dir="auto"

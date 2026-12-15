@@ -33,8 +33,8 @@ export function DeleteButton({
 
   if (confirming) {
     return (
-      <span className="inline-flex items-center gap-2">
-        <span className="text-xs text-cream/60">{confirmLabel}</span>
+      <span className="inline-flex flex-wrap items-center justify-end gap-2">
+        <span className="w-full text-right text-xs text-cream/60 sm:w-auto">{confirmLabel}</span>
         <button
           type="button"
           onClick={run}

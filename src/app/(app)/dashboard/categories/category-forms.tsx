@@ -86,11 +86,11 @@ export function CategoryRow({ category }: { category: Category }) {
       <td className="px-3 py-2.5 font-medium text-cream">{category.name}</td>
       <td className="px-3 py-2.5 text-cream/60">{category.sortOrder}</td>
       <td className="px-3 py-2.5 text-right">
-        <span className="inline-flex items-center gap-3">
+        <span className="inline-flex items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="text-xs font-medium text-gold hover:underline"
+            className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-gold hover:underline sm:min-h-0 sm:px-0 sm:text-xs"
           >
             Edit
           </button>

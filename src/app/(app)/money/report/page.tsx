@@ -109,7 +109,7 @@ export default async function MoneyReportPage() {
                 <li key={r.month}>
                   <Card>
                     <div className="flex items-baseline justify-between gap-3">
-                      <Link href={`/money?month=${r.month}`} className="font-semibold text-cream hover:text-gold">
+                      <Link href={`/money?month=${r.month}`} className="inline-flex min-h-11 items-center font-semibold text-cream hover:text-gold sm:min-h-0">
                         {monthLabel(r.month)}
                         {r.month === thisMonth ? <span className="ml-2 text-xs font-normal text-cream/50">so far</span> : null}
                       </Link>

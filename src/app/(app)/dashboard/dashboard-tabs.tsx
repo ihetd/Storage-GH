@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
 
-const tabs = [
+const tabs: { href: string; label: string; short?: string; exact?: boolean }[] = [
   { href: "/dashboard", label: "Overview", exact: true },
   { href: "/dashboard/store", label: "Store" },
   { href: "/dashboard/products", label: "Products" },
   { href: "/dashboard/categories", label: "Categories" },
-  { href: "/dashboard/variant-templates", label: "Variant templates" },
+  { href: "/dashboard/variant-templates", label: "Variant templates", short: "Variants" },
   { href: "/dashboard/scheduled", label: "Scheduled" },
   { href: "/dashboard/employees", label: "Employees" },
 ];
@@ -17,12 +17,11 @@ const tabs = [
 export function DashboardTabs() {
   const pathname = usePathname();
 
-  // On a phone the seven tabs wrapped to three rows and pushed the page
-  // content below the fold. A single row that scrolls sideways is what every
-  // native tab bar does; it bleeds to the screen edges (-mx-4) so the cut-off
-  // last tab is itself the scroll hint.
+  // On a phone every tab stays on screen: a sideways-scrolling row hid the
+  // later tabs (and the one you were on) off the edge. Here they wrap into two
+  // rows of chips; from tablet up it is the usual underlined row.
   return (
-    <nav className="-mx-4 mb-6 flex gap-1 overflow-x-auto border-b border-edge px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+    <nav aria-label="Dashboard sections" className="mb-5 flex flex-wrap gap-1.5 sm:mb-6 sm:gap-1 sm:border-b sm:border-edge">
       {tabs.map((tab) => {
         const active = tab.exact
           ? pathname === tab.href
@@ -31,14 +30,22 @@ export function DashboardTabs() {
           <Link
             key={tab.href}
             href={tab.href}
+            aria-current={active ? "page" : undefined}
             className={clsx(
-              "-mb-px inline-flex min-h-11 shrink-0 items-center whitespace-nowrap border-b-2 px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 motion-reduce:transition-none sm:min-h-0 sm:py-2",
+              "inline-flex min-h-11 items-center whitespace-nowrap rounded-full border px-3 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 motion-reduce:transition-none sm:-mb-px sm:min-h-0 sm:rounded-none sm:border-0 sm:border-b-2 sm:px-3 sm:py-2",
               active
-                ? "border-gold text-gold"
-                : "border-transparent text-cream/55 hover:text-cream",
+                ? "border-gold/60 bg-raised text-gold sm:border-gold sm:bg-transparent"
+                : "border-edge text-cream/65 hover:text-cream sm:border-transparent sm:text-cream/55",
             )}
           >
-            {tab.label}
+            {tab.short ? (
+              <>
+                <span className="sm:hidden">{tab.short}</span>
+                <span className="hidden sm:inline">{tab.label}</span>
+              </>
+            ) : (
+              tab.label
+            )}
           </Link>
         );
       })}

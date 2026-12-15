@@ -189,11 +189,11 @@ export default async function MoneyPage({
 
       <Card>
         <div className="mb-4 flex items-center justify-between gap-2">
-          <Link href={`/money?month=${shiftMonth(month, -1)}`} className="rounded-md px-3 py-2 text-sm text-cream/70 hover:bg-raised" aria-label="Previous month">
+          <Link href={`/money?month=${shiftMonth(month, -1)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-sm text-cream/70 hover:bg-raised" aria-label="Previous month">
             ←
           </Link>
           <h2 className="text-sm font-semibold text-cream">{monthLabel(month)}</h2>
-          <Link href={`/money?month=${shiftMonth(month, 1)}`} className="rounded-md px-3 py-2 text-sm text-cream/70 hover:bg-raised" aria-label="Next month">
+          <Link href={`/money?month=${shiftMonth(month, 1)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-3 text-sm text-cream/70 hover:bg-raised" aria-label="Next month">
             →
           </Link>
         </div>

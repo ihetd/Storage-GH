@@ -53,7 +53,7 @@ export function ImportForm() {
           Excel (.xlsx) or CSV. Columns: Product, Category, Size, Quantity, Image URL.
           One row per size — repeat the product name for each of its sizes. A photo can be
           a link in the Image URL column or a picture pasted into the product&apos;s first row.{" "}
-          <Link href="/api/import-template" className="underline hover:text-cream/70">
+          <Link href="/api/import-template" className="inline-block py-2 underline hover:text-cream/70 sm:py-0">
             Download a template
           </Link>
           .
