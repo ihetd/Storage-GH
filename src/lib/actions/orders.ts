@@ -11,6 +11,7 @@ import {
   confirmDraft,
   createDraft,
   editOrder,
+  sendToDeliveryAgain,
   type ConfirmInput,
   type StaffStatus,
 } from "@/lib/orders/service";
@@ -105,5 +106,13 @@ export async function setOrderStatus(orderId: string, status: string): Promise<A
   if (!res.ok) return { error: res.error };
   refresh();
   if (status === "CANCELLED") after(() => setReaction(res.telegram, REACTION.cancelled));
+  return {};
+}
+
+export async function sendOrderAgain(orderId: string): Promise<ActionResult> {
+  const user = await requireRole([...STAFF]);
+  const res = await sendToDeliveryAgain(orderId, { id: user.id, name: user.name || user.username });
+  if (!res.ok) return { error: res.error };
+  refresh();
   return {};
 }

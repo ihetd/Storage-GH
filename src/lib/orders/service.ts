@@ -436,3 +436,34 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
     throw e;
   }
 }
+
+// --- sending an order to the delivery company again ------------------------------
+
+/**
+ * Put an already exported order back into the next delivery file. Only a
+ * person does this, never an edit by itself: the delivery company still holds
+ * the earlier copy, and a second copy sent blindly would be shipped twice.
+ */
+export async function sendToDeliveryAgain(
+  orderId: string,
+  user: { id: string; name: string },
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.order.updateMany({
+      where: { id: orderId, status: "CONFIRMED", exportedAt: { not: null } },
+      data: { exportedAt: null },
+    });
+    if (claimed.count !== 1) {
+      return { ok: false as const, error: "Only a confirmed order that was already sent can be sent again." };
+    }
+    await tx.orderChange.create({
+      data: {
+        orderId,
+        userId: user.id,
+        userName: user.name,
+        changes: [{ field: "Delivery file", from: "sent", to: "will be in the next file again" }],
+      },
+    });
+    return { ok: true as const };
+  });
+}

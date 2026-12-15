@@ -9,6 +9,7 @@ import type { OrderChangeLine } from "@/lib/orders/service";
 import { Card, EmptyState, PageHeader, btnSecondary, inputClass } from "@/components/ui";
 import { CatalogProvider } from "./catalog";
 import { DraftCard } from "./draft-card";
+import { SendAgain } from "./send-again";
 import { ExportButton } from "./export-button";
 import { OrderEdit } from "./order-edit";
 import { OrderStatus } from "./order-status";
@@ -375,6 +376,9 @@ function OrderCard({ o }: { o: FullOrder }) {
             <p className="mt-2 rounded-lg border border-warn-edge bg-warn-ink/60 px-3 py-2 text-sm text-warn-soft">
               Changed after it was sent to delivery. The delivery company has the old details.
             </p>
+          ) : null}
+          {changedAfterExport && o.status === "CONFIRMED" ? (
+            <SendAgain id={o.id} number={o.number} />
           ) : null}
         </div>
         <OrderStatus id={o.id} status={o.status} locked={o.stockReturned} />
