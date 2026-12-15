@@ -10,6 +10,8 @@ import {
   changeStatus,
   confirmDraft,
   createDraft,
+  editOrder,
+  type ConfirmInput,
   type StaffStatus,
 } from "@/lib/orders/service";
 import { REACTION, setReaction } from "@/lib/orders/telegram";
@@ -24,6 +26,32 @@ function refresh() {
   revalidatePath("/orders");
   revalidatePath("/");
   revalidatePath("/dashboard");
+}
+
+/** The order fields as the review and edit forms send them. Null: the items could not be read. */
+function readOrderForm(formData: FormData): ConfirmInput | null {
+  let items: { variantId: string; qty: number }[] = [];
+  try {
+    const raw: unknown = JSON.parse(String(formData.get("items") ?? "[]"));
+    if (Array.isArray(raw)) {
+      items = raw.flatMap((r) =>
+        r && typeof r.variantId === "string" && Number.isInteger(r.qty) ? [{ variantId: r.variantId, qty: r.qty }] : [],
+      );
+    }
+  } catch {
+    return null;
+  }
+  return {
+    phone: String(formData.get("phone") ?? ""),
+    phone2: String(formData.get("phone2") ?? "") || null,
+    governorate: String(formData.get("governorate") ?? ""),
+    area: String(formData.get("area") ?? "") || null,
+    address: String(formData.get("address") ?? ""),
+    note: String(formData.get("note") ?? "") || null,
+    type: String(formData.get("type") ?? "DEFAULT"),
+    price: parsePrice(String(formData.get("price") ?? "")),
+    items,
+  };
 }
 
 /** Paste a message by hand: it becomes a draft, exactly like one from Telegram. */
@@ -42,33 +70,10 @@ export async function confirmOrder(formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
   if (!id) return { error: "Missing order." };
 
-  let items: { variantId: string; qty: number }[] = [];
-  try {
-    const raw: unknown = JSON.parse(String(formData.get("items") ?? "[]"));
-    if (Array.isArray(raw)) {
-      items = raw.flatMap((r) =>
-        r && typeof r.variantId === "string" && Number.isInteger(r.qty) ? [{ variantId: r.variantId, qty: r.qty }] : [],
-      );
-    }
-  } catch {
-    return { error: "Could not read the picked products." };
-  }
+  const input = readOrderForm(formData);
+  if (!input) return { error: "Could not read the picked products." };
 
-  const res = await confirmDraft(
-    id,
-    {
-      phone: String(formData.get("phone") ?? ""),
-      phone2: String(formData.get("phone2") ?? "") || null,
-      governorate: String(formData.get("governorate") ?? ""),
-      area: String(formData.get("area") ?? "") || null,
-      address: String(formData.get("address") ?? ""),
-      note: String(formData.get("note") ?? "") || null,
-      type: String(formData.get("type") ?? "DEFAULT"),
-      price: parsePrice(String(formData.get("price") ?? "")),
-      items,
-    },
-    user.id,
-  );
+  const res = await confirmDraft(id, input, user.id);
   // Say exactly what is wrong, not only that something is.
   if (!res.ok) return { error: res.problems?.length ? res.problems.map((c) => PROBLEM_TEXT[c]).join(" ") : res.error };
 
@@ -76,6 +81,20 @@ export async function confirmOrder(formData: FormData): Promise<FormState> {
   // The emoji goes on after the response: Telegram being slow must not keep
   // the person waiting, and a failed emoji must not undo a confirmed order.
   after(() => setReaction(res.telegram, REACTION.confirmed));
+  return { ok: true };
+}
+
+/** Change a confirmed order without cancelling it. The service re-checks everything. */
+export async function saveOrderEdit(formData: FormData): Promise<FormState> {
+  const user = await requireRole([...STAFF]);
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "Missing order." };
+  const input = readOrderForm(formData);
+  if (!input) return { error: "Could not read the picked products." };
+
+  const res = await editOrder(id, { ...input, customerName: String(formData.get("customerName") ?? "") }, { id: user.id, name: user.name || user.username });
+  if (!res.ok) return { error: res.problems?.length ? res.problems.map((c) => PROBLEM_TEXT[c]).join(" ") : res.error };
+  refresh();
   return { ok: true };
 }
 

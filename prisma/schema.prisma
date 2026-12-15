@@ -330,7 +330,8 @@ model Order {
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 
-  items OrderItem[]
+  items   OrderItem[]
+  changes OrderChange[]
 
   @@unique([telegramChatId, telegramMessageId])
   @@index([createdAt])
@@ -340,6 +341,23 @@ model Order {
 
 // A line of an order. Name, size and price are copied in, so the order still
 // reads correctly after the product is edited or deleted.
+/// One edit of an order after it was confirmed: who, when, and each field's
+/// value before and after. Never updated or deleted by the app.
+model OrderChange {
+  id        String   @id @default(cuid())
+  orderId   String
+  /// Kept as plain text beside the name, so the record survives the account.
+  userId    String?
+  userName  String
+  /// [{ field, from, to }]
+  changes   Json
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
 model OrderItem {
   id               String  @id @default(cuid())
   orderId          String

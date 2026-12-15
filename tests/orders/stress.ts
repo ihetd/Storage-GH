@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { boxyFormat, buildDeliveryFile, primeFormat } from "@/lib/orders/export";
 import { orderProblems } from "@/lib/orders/rules";
-import { changeStatus, confirmDraft, createDraft, type DraftInput } from "@/lib/orders/service";
+import { changeStatus, confirmDraft, editOrder, createDraft, type DraftInput } from "@/lib/orders/service";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
@@ -19,6 +19,12 @@ if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
 
 // Small seeded generator, so a failing run can be repeated exactly.
 let seed = Number(process.argv[2] ?? 20261215);
+if (!Number.isInteger(seed) || seed < 0) {
+  // A seed that is not a number would make every random choice "undefined"
+  // and the run would pass without testing anything.
+  console.error(`Not a seed: "${process.argv[2]}". Usage: npx tsx tests/orders/stress.ts [seed]`);
+  process.exit(2);
+}
 const rnd = () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
@@ -81,7 +87,7 @@ async function main() {
     await Promise.all(
       Array.from({ length: 10 }, async () => {
         scenarios++;
-        const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel"]);
+        const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel", "edit", "edit", "edit-race", "edit-bad"]);
         tally(kind);
         const items = Array.from({ length: int(1, 3) }, () => ({ variantId: pick(variantIds), qty: int(1, 3) }));
 
@@ -136,6 +142,48 @@ async function main() {
 
         const res = await confirmDraft(id, { ...goodFields, price: int(5, 90) * 1000, items }, user.id);
         if (!res.ok) return; // legitimately sold out
+        if (kind === "edit" || kind === "edit-race" || kind === "edit-bad") {
+          const who = { id: user.id, name: "stress" };
+          const before = await prisma.order.findUniqueOrThrow({ where: { id }, select: { number: true, total: true, phone: true } });
+          const newItems = Array.from({ length: int(1, 3) }, () => ({ variantId: pick(variantIds), qty: int(1, 3) }));
+          if (kind === "edit-bad") {
+            const bad = pick([
+              { ...goodFields, price: null, items: newItems },
+              { ...goodFields, price: 500, items: newItems },
+              { ...goodFields, price: 25000, phone: "12345", items: newItems },
+              { ...goodFields, price: 25000, governorate: "nowhere", items: newItems },
+              { ...goodFields, price: 25000, items: [] },
+              { ...goodFields, price: 25000, items: [{ variantId: pick(variantIds), qty: 50 }] },
+            ]);
+            const r = await editOrder(id, bad, who);
+            if (r.ok) fail(`a bad edit was saved: ${JSON.stringify(bad)}`);
+            const after = await prisma.order.findUniqueOrThrow({ where: { id }, select: { total: true, phone: true, _count: { select: { changes: true } } } });
+            if (after.total !== before.total || after.phone !== before.phone || after._count.changes) fail("a refused edit left the order changed");
+            return;
+          }
+          const edit = { ...goodFields, phone: "07809998877", address: "شارع جديد", customerName: "علي", price: int(5, 90) * 1000, items: newItems };
+          if (kind === "edit-race") {
+            // An edit, a second edit and a cancel at the same moment: whatever
+            // order they land in, the shelf must still match the orders.
+            await Promise.all([editOrder(id, edit, who), editOrder(id, { ...edit, items }, who), changeStatus(id, "CANCELLED")]);
+            const late = await editOrder(id, edit, who);
+            if (late.ok) fail("a cancelled order was edited");
+            return;
+          }
+          const r = await editOrder(id, edit, who);
+          if (!r.ok) return; // legitimately sold out
+          const after = await prisma.order.findUniqueOrThrow({
+            where: { id },
+            select: { number: true, total: true, phone: true, status: true, changes: { select: { changes: true } } },
+          });
+          if (after.number !== before.number) fail("an edit changed the order number");
+          if (after.status !== "CONFIRMED") fail("an edit changed the order status");
+          if (after.total !== edit.price || after.phone !== edit.phone) fail("an edit was reported saved but the order does not hold it");
+          if (after.changes.length !== 1) fail(`an edit wrote ${after.changes.length} change records instead of 1`);
+          const same = await editOrder(id, edit, who);
+          if (!same.ok || same.changes.length) fail("saving the same values again was recorded as a change");
+          return;
+        }
         if (kind === "cancel") {
           const c = await changeStatus(id, pick(["CANCELLED", "RETURNED"] as const));
           if (!c.ok) fail("could not cancel a confirmed order");

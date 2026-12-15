@@ -156,7 +156,8 @@ Layout of the code:
 - `src/lib/order-parser/` reads a message into fields and lists what it is unsure of. Pure.
 - `src/lib/orders/rules.ts` what a valid order is (price, phone, province, address, items). Pure.
 - `src/lib/orders/stock.ts` taking and returning stock inside a transaction.
-- `src/lib/orders/service.ts` every change to an order: draft, confirm, status.
+- `src/lib/orders/service.ts` every change to an order: draft, confirm, status, and edits after confirming (each edit is written to `OrderChange`).
+- `src/lib/orders/days.ts` the shop's calendar day (Iraq time), used to show orders one day at a time.
 - `src/lib/orders/export.ts` the delivery company's file (Prime). One `DeliveryFormat` per company. Pure.
 - `src/lib/orders/telegram.ts` reading Telegram updates and setting the emoji.
 - `src/lib/actions/orders.ts`, `src/app/api/**` thin callers: permission check, then the service.
