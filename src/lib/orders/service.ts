@@ -236,6 +236,10 @@ export async function changeStatus(orderId: string, next: StaffStatus): Promise<
 
 function runStatusChange(orderId: string, next: StaffStatus): Promise<StatusResult> {
   return orderTransaction(async (tx): Promise<StatusResult> => {
+    // Lock the order before reading its items. An edit that is changing the
+    // items right now finishes first, so the pieces given back are the ones
+    // the order really holds, not the ones it held a moment ago.
+    await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
     const order = await tx.order.findUnique({
       where: { id: orderId },
       select: {
@@ -273,4 +277,162 @@ function runStatusChange(orderId: string, next: StaffStatus): Promise<StatusResu
     }
     return { ok: true, telegram: telegramRef(order) };
   });
+}
+
+// --- editing an order after it was confirmed --------------------------------
+
+export type EditInput = ConfirmInput & { customerName?: string | null };
+export type OrderChangeLine = { field: string; from: string; to: string };
+export type EditResult =
+  | { ok: true; changes: OrderChangeLine[]; wasExported: boolean }
+  | { ok: false; error: string; problems?: OrderProblem[] };
+
+/** The name stored when the customer's name is not known. */
+const NO_NAME = "A";
+const itemText = (i: { title: string; size: string; qty: number }) => `${i.title} (${i.size}) × ${i.qty}`;
+
+/**
+ * Change a confirmed order in place. It keeps its number. The same checks as
+ * confirming run again, the stock follows the items (only the difference
+ * moves), and every changed field is written down with its old and new value,
+ * all in one transaction: either everything is saved or nothing is.
+ */
+export async function editOrder(orderId: string, input: EditInput, user: { id: string; name: string }): Promise<EditResult> {
+  const type = (ORDER_TYPES as readonly string[]).includes(input.type) ? (input.type as OrderType) : "DEFAULT";
+  const lines = mergeLines(
+    input.items
+      .filter((i) => i.variantId && Number.isInteger(i.qty) && i.qty > 0 && i.qty <= 50)
+      .map((i) => ({ productVariantId: i.variantId, qty: i.qty })),
+  );
+  const phone = normalizeIraqiPhone(input.phone);
+  const address = clip(input.address, 300) || clip(input.area, 300);
+  const price = input.price;
+  const governorate = deliveryFormat(null).province(input.governorate);
+
+  const variants = await prisma.productVariant.findMany({
+    where: { id: { in: lines.map((l) => l.productVariantId) } },
+    select: { id: true, label: true, product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, scheduled: true } } },
+  });
+  if (variants.length !== lines.length) return { ok: false, error: "A picked product no longer exists. Pick again." };
+  const byId = new Map(variants.map((v) => [v.id, v]));
+
+  try {
+    return await orderTransaction(async (tx): Promise<EditResult> => {
+      // Lock the order first, as confirming and cancelling do, so an edit and
+      // a cancel of the same order wait for each other instead of crossing.
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: { orderBy: { title: "asc" } } } });
+      if (!order) return { ok: false, error: "Order not found." };
+      if (order.status === "DRAFT") return { ok: false, error: "Check and confirm this order first." };
+      if (CLOSED.includes(order.status) || order.stockReturned || !order.stockTaken) {
+        return { ok: false, error: "This order is closed and its stock went back. Enter it again as a new order." };
+      }
+
+      // Items whose product was deleted from stock stay as they are: there is
+      // nothing on the shelf to move for them.
+      const kept = order.items.filter((i) => !i.productVariantId);
+      const linked = order.items.filter((i) => i.productVariantId);
+      const problems = orderProblems({
+        type,
+        total: price,
+        phone: input.phone,
+        governorate: input.governorate,
+        address,
+        itemCount: lines.length + kept.length,
+      });
+      if (problems.length || !phone || price === null) return { ok: false, error: "Fix the marked fields first.", problems };
+      if (governorate === null) return { ok: false, error: "Pick the province from the list." };
+
+      const before = new Map(mergeLines(linked.map((i) => ({ productVariantId: i.productVariantId!, qty: i.qty }))).map((l) => [l.productVariantId, l.qty]));
+      const after = new Map(lines.map((l) => [l.productVariantId, l.qty]));
+      const itemsChanged = before.size !== after.size || [...after].some(([id, qty]) => before.get(id) !== qty);
+      for (const l of lines) {
+        if (byId.get(l.productVariantId)!.product.scheduled && !before.has(l.productVariantId)) {
+          return { ok: false, error: "A picked product is not on sale yet. Pick again." };
+        }
+      }
+
+      const newItems = lines.map((l) => {
+        const v = byId.get(l.productVariantId)!;
+        return {
+          orderId,
+          productVariantId: v.id,
+          title: v.product.shopTitle || v.product.name,
+          subtitle: v.product.shopSubtitle,
+          size: v.label,
+          price: v.product.price ?? 0,
+          qty: l.qty,
+        };
+      });
+
+      const name = clip(input.customerName, 80) || NO_NAME;
+      const next = {
+        customerName: name,
+        phone,
+        phone2: input.phone2 ? (normalizeIraqiPhone(input.phone2) ?? null) : null,
+        governorate,
+        area: clip(input.area, 120) || null,
+        address,
+        note: clip(input.note, 300) || null,
+        type,
+        total: price,
+      };
+      const shown = (v: string | number | null) => (v === null || v === NO_NAME ? "" : String(v));
+      const LABEL: Record<keyof typeof next, string> = {
+        customerName: "Name",
+        phone: "Phone",
+        phone2: "Second phone",
+        governorate: "Province",
+        area: "Area",
+        address: "Address",
+        note: "Note",
+        type: "Type",
+        total: "Price",
+      };
+      const changes: OrderChangeLine[] = [];
+      for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        const from = shown(order[key]);
+        const to = shown(next[key]);
+        if (from !== to) changes.push({ field: LABEL[key], from, to });
+      }
+      if (itemsChanged) {
+        changes.push({
+          field: "Items",
+          from: [...linked, ...kept].map(itemText).join(", "),
+          to: [...newItems, ...kept].map(itemText).join(", "),
+        });
+      }
+      if (changes.length === 0) return { ok: true, changes, wasExported: order.exportedAt !== null };
+
+      const record = await tx.orderChange.create({
+        data: { orderId, userId: user.id, userName: user.name, changes },
+        select: { id: true },
+      });
+      // An order from the store keeps its delivery fee inside the total.
+      const fee = price >= order.deliveryFee ? order.deliveryFee : 0;
+      await tx.order.update({ where: { id: orderId }, data: { ...next, deliveryFee: fee, subtotal: price - fee } });
+
+      if (itemsChanged) {
+        await tx.orderItem.deleteMany({ where: { orderId, productVariantId: { not: null } } });
+        await tx.orderItem.createMany({ data: newItems });
+        // Only the difference moves, one size at a time in a fixed order (the
+        // same order every other stock change uses, so they cannot deadlock).
+        const ref = `order-edit:${record.id}`;
+        for (const id of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+          const delta = (after.get(id) ?? 0) - (before.get(id) ?? 0);
+          if (delta > 0) await takeStock(tx, orderId, [{ productVariantId: id, qty: delta }], ref);
+          else if (delta < 0) await returnStock(tx, orderId, [{ productVariantId: id, qty: -delta }], ref);
+        }
+      }
+      return { ok: true, changes, wasExported: order.exportedAt !== null };
+    });
+  } catch (e) {
+    if (e instanceof SoldOutError) {
+      const v = byId.get(e.variantId);
+      const name = v ? `${v.product.shopTitle || v.product.name} (${v.label})` : "a size";
+      return { ok: false, error: `Not enough stock for ${name}. Nothing was changed.` };
+    }
+    if (e instanceof BusyError) return { ok: false, error: "Someone else is changing this order or its stock. Nothing was changed; try again." };
+    throw e;
+  }
 }

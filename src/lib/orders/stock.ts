@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
-// The only two places order stock moves. Both run inside the caller's
+// The only two places order stock moves. `ref` names the event in the stock
+// history; one event may move a given size only once (unique index), which is
+// what stops the same event being applied twice. Both run inside the caller's
 // transaction, so an order and its stock change succeed or fail together.
 
 export type StockLine = { productVariantId: string; qty: number };
@@ -73,7 +75,7 @@ export function mergeLines(lines: StockLine[]): StockLine[] {
  * shelf, so two orders racing for the last piece cannot both get it; the loser
  * throws SoldOutError and the whole transaction rolls back.
  */
-export async function takeStock(tx: Prisma.TransactionClient, orderId: string, lines: StockLine[]) {
+export async function takeStock(tx: Prisma.TransactionClient, orderId: string, lines: StockLine[], ref = `order:${orderId}`) {
   for (const line of mergeLines(lines)) {
     const took = await tx.productVariant.updateMany({
       where: { id: line.productVariantId, quantity: { gte: line.qty } },
@@ -90,14 +92,14 @@ export async function takeStock(tx: Prisma.TransactionClient, orderId: string, l
         delta: -line.qty,
         resultingQty: after.quantity,
         source: "STORE_ORDER",
-        externalRef: `order:${orderId}`,
+        externalRef: ref,
       },
     });
   }
 }
 
 /** Put an order's pieces back on the shelf (cancelled or returned). */
-export async function returnStock(tx: Prisma.TransactionClient, orderId: string, lines: StockLine[]) {
+export async function returnStock(tx: Prisma.TransactionClient, orderId: string, lines: StockLine[], ref = `order-return:${orderId}`) {
   for (const line of mergeLines(lines)) {
     const after = await tx.productVariant.update({
       where: { id: line.productVariantId },
@@ -110,7 +112,7 @@ export async function returnStock(tx: Prisma.TransactionClient, orderId: string,
         delta: line.qty,
         resultingQty: after.quantity,
         source: "STORE_RETURN",
-        externalRef: `order-return:${orderId}`,
+        externalRef: ref,
       },
     });
   }
