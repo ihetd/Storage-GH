@@ -235,7 +235,7 @@ export function ProductForm({
         <button
           type="button"
           onClick={addVariant}
-          className="mt-3 text-sm font-medium text-gold hover:underline"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-gold hover:underline sm:mt-3 sm:min-h-0"
         >
           + Add variant
         </button>

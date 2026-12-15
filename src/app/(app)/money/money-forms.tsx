@@ -185,7 +185,7 @@ export function EntryRow({
   const sign = entry.direction === "IN" ? "+" : "−";
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <button type="button" onClick={() => setEditing(true)} className="min-w-0 flex-1 text-left">
+      <button type="button" onClick={() => setEditing(true)} className="min-h-11 min-w-0 flex-1 text-left">
         <div dir="auto" className="break-words text-sm text-cream">{entry.category}</div>
         {entry.note ? <div dir="auto" className="whitespace-pre-wrap break-words text-xs text-cream/60">{entry.note}</div> : null}
         {entry.paidBy ? (

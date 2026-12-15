@@ -324,7 +324,7 @@ export function ProductGrid({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search products…"
-          className="w-full max-w-sm rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-cream placeholder:text-cream/55 outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none"
+          className="min-h-11 w-full rounded-lg border border-edge bg-surface px-3 py-2 text-sm sm:min-h-0 sm:max-w-sm text-cream placeholder:text-cream/55 outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none"
         />
 
         {/*
@@ -396,7 +396,7 @@ export function ProductGrid({
               // Deliberately not `inputClass` — that string is `w-full`, and a
               // `w-auto` override would depend on Tailwind's emitted order
               // rather than on the order written here.
-              className="ml-auto h-10 shrink-0 rounded-lg border border-edge bg-raised px-2.5 text-xs text-cream outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none sm:h-8"
+              className="ml-auto h-11 shrink-0 rounded-lg border border-edge bg-raised px-2.5 text-xs sm:h-10 text-cream outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none sm:h-8"
             >
               <option value="normal">Sort: Normal</option>
               <option value="desc">Quantity: High → Low</option>
@@ -607,7 +607,7 @@ function FilterChip({
       aria-pressed={active}
       className={clsx(
         "inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 motion-reduce:transition-none",
-        compact ? "h-9 min-w-9 justify-center px-3 text-xs sm:h-8" : "h-9 px-3.5 text-sm",
+        compact ? "h-10 min-w-10 justify-center px-3 text-xs sm:h-8 sm:min-w-9" : "h-10 px-3.5 text-sm sm:h-9",
         active
           ? "bg-maroon text-cream"
           : "bg-surface text-cream/70 ring-1 ring-edge hover:text-cream hover:ring-gold/40",

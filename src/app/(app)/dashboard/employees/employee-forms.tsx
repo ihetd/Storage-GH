@@ -153,24 +153,26 @@ export function EmployeeRow({
         <div className="text-xs text-cream/65">
           @{employee.username}
           {isSelf ? " · you" : ""}
+          {/* On a phone the status sits here instead of its own column. */}
+          <span className={employee.active ? "text-ok sm:hidden" : "text-cream/60 sm:hidden"}> · {employee.active ? "Active" : "Inactive"}</span>
         </div>
       </td>
       <td className="px-3 py-2.5">
         <RoleBadge role={employee.role} />
       </td>
-      <td className="px-3 py-2.5">
+      <td className="hidden px-3 py-2.5 sm:table-cell">
         {employee.active ? (
           <span className="text-xs font-medium text-ok">Active</span>
         ) : (
           <span className="text-xs font-medium text-cream/60">Inactive</span>
         )}
       </td>
-      <td className="px-3 py-2.5 text-right">
-        <span className="inline-flex items-center gap-3">
+      <td className="py-1.5 pl-1 pr-2 text-right sm:px-3 sm:py-2.5">
+        <span className="inline-flex items-center gap-1 sm:gap-3">
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="text-xs font-medium text-gold hover:underline"
+            className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-gold hover:underline sm:min-h-0 sm:px-0 sm:text-xs"
           >
             Edit
           </button>

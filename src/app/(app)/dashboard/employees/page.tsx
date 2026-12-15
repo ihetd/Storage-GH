@@ -25,13 +25,13 @@ export default async function EmployeesPage() {
         <EmployeeCreateForm />
       </Card>
 
-      <Card className="p-0">
+      <Card className="overflow-x-auto p-0">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs uppercase tracking-wide text-cream/60">
               <th className="px-3 py-2 font-medium">Name</th>
               <th className="px-3 py-2 font-medium">Role</th>
-              <th className="px-3 py-2 font-medium">Status</th>
+              <th className="hidden px-3 py-2 font-medium sm:table-cell">Status</th>
               <th className="px-3 py-2" />
             </tr>
           </thead>

@@ -48,14 +48,14 @@ export default async function ProductsPage() {
           .
         </EmptyState>
       ) : (
-        <Card className="p-0">
+        <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-cream/60">
                 <th className="px-4 py-2 font-medium">Product</th>
-                <th className="px-4 py-2 font-medium">Category</th>
-                <th className="px-4 py-2 font-medium">Variants</th>
-                <th className="px-4 py-2 font-medium">Total stock</th>
+                <th className="hidden px-4 py-2 font-medium sm:table-cell">Category</th>
+                <th className="hidden px-4 py-2 font-medium sm:table-cell">Variants</th>
+                <th className="px-4 py-2 font-medium"><span className="sm:hidden">Stock</span><span className="hidden sm:inline">Total stock</span></th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
@@ -65,20 +65,24 @@ export default async function ProductsPage() {
                 return (
                   <tr key={p.id} className="border-t border-edge/60">
                     <td className="px-4 py-3 font-medium text-cream">
-                      {p.name}
+                      <span dir="auto" className="break-words">{p.name}</span>
+                      {/* On a phone the category and size count sit under the name. */}
+                      <span className="block text-xs font-normal text-cream/60 sm:hidden">
+                        <bdi>{p.category.name}</bdi> · {p.variants.length} {p.variants.length === 1 ? "size" : "sizes"}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-cream/60">
+                    <td className="hidden px-4 py-3 text-cream/60 sm:table-cell">
                       {p.category.name}
                     </td>
-                    <td className="px-4 py-3 text-cream/60">
+                    <td className="hidden px-4 py-3 text-cream/60 sm:table-cell">
                       {p.variants.length}
                     </td>
-                    <td className="px-4 py-3 text-cream/60">{total}</td>
-                    <td className="px-4 py-3 text-right">
-                      <span className="inline-flex items-center gap-3">
+                    <td className="px-4 py-3 tabular-nums text-cream/60">{total}</td>
+                    <td className="py-2 pl-1 pr-2 text-right sm:px-4 sm:py-3">
+                      <span className="inline-flex items-center gap-1 sm:gap-3">
                         <Link
                           href={`/dashboard/products/${p.id}/edit`}
-                          className="text-xs font-medium text-gold hover:underline"
+                          className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-gold hover:underline sm:min-h-0 sm:px-0 sm:text-xs"
                         >
                           Edit
                         </Link>
