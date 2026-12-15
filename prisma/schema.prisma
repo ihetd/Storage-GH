@@ -241,8 +241,12 @@ model MoneyEntry {
   // Set when fully paid back (sum of repayments reaches amount).
   repaidAt    DateTime?      @db.Date
   repayments  MoneyRepayment[]
+  // Set on rows the app keeps by itself (e.g. "commission:يوسف:2026-12");
+  // null on everything a person typed.
+  autoKey     String?
 
   @@index([date])
+  @@index([autoKey])
 }
 
 // Single row (id "main"): the cash counted on openingDate. Entries dated
@@ -320,6 +324,10 @@ model Order {
   productText       String?
   /// Things a person must check before confirming (codes from the parser).
   issues            String[]
+  // Who posted the channel message (Telegram's author signature), if known.
+  sender            String?
+  // The Money row this order added its commission to, while it counts.
+  commissionEntryId String?
   /// The Telegram message this came from. Unique, so the same message can
   /// never become two orders however often Telegram redelivers it.
   telegramChatId    BigInt?

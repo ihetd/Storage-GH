@@ -263,6 +263,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       id: o.id,
                       number: o.number,
                       source: o.source,
+                      sender: o.sender,
                       rawMessage: o.rawMessage,
                       productText: o.productText,
                       issues: o.issues,
@@ -352,7 +353,11 @@ function OrderCard({ o }: { o: FullOrder }) {
                 <span dir="auto">{o.customerName}</span>
               </>
             ) : null}
-            <span className="text-sm font-medium text-olive"> · {SOURCE_LABEL[o.source] ?? o.source}</span>
+            <span className="text-sm font-medium text-olive">
+              {" "}
+              · {SOURCE_LABEL[o.source] ?? o.source}
+              {o.sender ? <> · <bdi dir="auto">{o.sender}</bdi></> : null}
+            </span>
             {o.type !== "DEFAULT" ? <span className="text-sm font-medium text-warn-soft"> · {o.type}</span> : null}
           </h3>
           <p className="mt-1 text-sm text-cream/85">

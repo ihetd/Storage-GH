@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireMoneyAccess } from "@/lib/rbac";
-import { PARTNERS, digitsOnly, parseDay, todayBaghdad } from "@/lib/money";
+import { OWED_NAMES, digitsOnly, parseDay, todayBaghdad } from "@/lib/money";
 import type { ActionResult, FormState } from "./types";
 
 const amountSchema = z.coerce
@@ -20,7 +20,7 @@ const entrySchema = z.object({
   category: z.string().trim().min(1, "Pick or type a category").max(40),
   note: z.string().trim().max(300).optional(),
   date: z.string(),
-  paidBy: z.enum(PARTNERS).optional(),
+  paidBy: z.enum(OWED_NAMES).optional(),
 });
 
 function revalidate() {

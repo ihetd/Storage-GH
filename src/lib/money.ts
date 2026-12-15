@@ -37,6 +37,12 @@ export function dayKey(d: Date): string {
 /** Partners who may pay an expense from their own pocket. */
 export const PARTNERS = ["حسين", "حسن"] as const;
 
+/** Paid 1,000 for each confirmed order he posted in the channel; see lib/orders/commission. */
+export const COMMISSION_NAME = "يوسف";
+
+/** Everyone who can have a "X يطلب" card: the partners, then the commission. */
+export const OWED_NAMES = [...PARTNERS, COMMISSION_NAME] as const;
+
 /** Arabic-Indic (٠-٩) and Persian (۰-۹) digits -> 0-9, then keep digits only. */
 export function digitsOnly(raw: string): string {
   return raw

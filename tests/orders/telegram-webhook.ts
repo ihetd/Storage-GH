@@ -82,6 +82,12 @@ async function main() {
   check((await send({ update_id: 9, channel_post: { message_id: "x", chat: { id: CHAT }, text: ORDER } })).status === 200, "a broken message id is ignored");
   check((await drafts()).length === 2, "and saves nothing");
 
+  await send({ update_id: 20, channel_post: { message_id: 20, chat: { id: CHAT }, author_signature: "YOUSEF", text: ORDER.replace("07712345678", "07712345670") } });
+  const signed = await prisma.order.findFirst({ where: { telegramChatId: BigInt(CHAT), telegramMessageId: 20 } });
+  check(signed?.sender === "YOUSEF", "the name of the person who posted is saved with the order");
+  check(d[0].sender === null, "a message with no name saves none");
+  await prisma.order.deleteMany({ where: { telegramChatId: BigInt(CHAT), telegramMessageId: 20 } });
+
   // A message edited AFTER a person confirmed its order: the order must stay
   // as it is, and the edit must be kept for a person to look at.
   await prisma.order.updateMany({ where: { telegramChatId: BigInt(CHAT), telegramMessageId: 4 }, data: { status: "CONFIRMED" } });

@@ -13,6 +13,7 @@ export type Draft = {
   id: string;
   number: number;
   source: string;
+  sender?: string | null;
   rawMessage: string | null;
   productText: string | null;
   issues: string[];
@@ -70,7 +71,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold text-gold">
-          #{draft.number} <span className="text-sm font-medium text-olive">· {draft.source === "TELEGRAM" ? "Telegram" : "Pasted"}</span>
+          #{draft.number} <span className="text-sm font-medium text-olive">· {draft.source === "TELEGRAM" ? "Telegram" : "Pasted"}{draft.sender ? <> · <bdi dir="auto">{draft.sender}</bdi></> : null}</span>
         </h2>
         <p className="text-xs text-olive">{draft.createdAt}</p>
       </div>
