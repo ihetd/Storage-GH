@@ -328,10 +328,38 @@ export function ProductGrid({
         />
 
         {/*
-          Chips wrap onto neat rows on every screen. The sideways-scrolling
+          Tablet and up: chips that wrap onto neat rows. The sideways-scrolling
           rows cut the last chip off at the edge, which read as broken.
         */}
-        <div className="flex flex-wrap gap-2">
+        {/*
+          Phones: one dropdown. With many categories the chips filled the whole
+          first screen before any product showed.
+        */}
+        <div className="flex items-center gap-2 sm:hidden">
+          <select
+            aria-label="Category"
+            value={categoryId ?? ""}
+            onChange={(e) => setCategoryId(e.target.value || null)}
+            className={clsx(
+              "h-11 min-w-0 flex-1 rounded-lg border bg-raised px-3 text-cream outline-none transition focus-visible:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/20 motion-reduce:transition-none",
+              categoryId === null ? "border-edge" : "border-gold/60",
+            )}
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          {isAdmin && (
+            <FilterChip active={showHiddenOnly} onClick={() => setShowHiddenOnly((v) => !v)}>
+              Hidden
+            </FilterChip>
+          )}
+        </div>
+
+        <div className="hidden flex-wrap gap-2 sm:flex">
           <FilterChip
             active={categoryId === null}
             onClick={() => setCategoryId(null)}
@@ -434,7 +462,7 @@ export function ProductGrid({
                       {p.name}
                     </div>
                     <div className="text-xs text-cream/65">
-                      {p.category.name} · {visibleVariants(p).length}{" "}
+                      <bdi>{p.category.name}</bdi> · {visibleVariants(p).length}{" "}
                       {visibleVariants(p).length === 1 ? "variant" : "variants"}
                       {isAdmin && hasEmpty(p) && (
                         <span className="text-cream/55">
