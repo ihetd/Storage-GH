@@ -188,8 +188,12 @@ export const boxyFormat: DeliveryFormat = {
     new TextEncoder().encode(`﻿${[BOXY_HEADERS, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n")}`),
 };
 
-/** The companies the Orders page offers, the current one first. */
-export const DELIVERY_FORMATS: DeliveryFormat[] = [primeFormat, boxyFormat];
+/**
+ * The companies the Orders page offers, the current one first. Boxy is no
+ * longer used (owner's decision, 2026-12-15); its format stays here, tested,
+ * in case it is needed again: add it back to this list.
+ */
+export const DELIVERY_FORMATS: DeliveryFormat[] = [primeFormat];
 export const deliveryFormat = (id: string | null | undefined) =>
   DELIVERY_FORMATS.find((f) => f.id === id) ?? DELIVERY_FORMATS[0];
 

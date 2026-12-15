@@ -58,18 +58,22 @@ export function ExportButton({
   return (
     <div className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
-        <label htmlFor="company" className="sr-only">
-          Delivery company
-        </label>
-        <select id="company" value={company} onChange={(e) => setCompany(e.target.value)} className={`${inputClass} w-auto`}>
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+        {companies.length > 1 ? (
+          <>
+            <label htmlFor="company" className="sr-only">
+              Delivery company
+            </label>
+            <select id="company" value={company} onChange={(e) => setCompany(e.target.value)} className={`${inputClass} w-auto`}>
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </>
+        ) : null}
         <button type="button" onClick={() => run()} disabled={busy || waiting === 0} className={btnPrimary}>
-          {busy ? "Exporting" : `Export for delivery (${waiting})`}
+          {busy ? "Exporting" : `Export for ${companies.find((c) => c.id === company)?.name ?? "delivery"} (${waiting})`}
         </button>
       </div>
       {last ? (

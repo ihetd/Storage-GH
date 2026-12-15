@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/rbac";
 import { buildDeliveryFile, deliveryFormat, type DeliveryFormat, type ExportResult } from "@/lib/orders/export";
 
-// POST /api/orders/export?format=prime|boxy
+// POST /api/orders/export  (optional ?format=<id> when more than one company is offered)
 // Downloads confirmed orders that have not gone out yet, and marks the ones
 // that made it into the file. POST, not GET, because it changes data: a link
 // preview or a prefetch must never mark orders as sent.
