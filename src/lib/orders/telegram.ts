@@ -77,9 +77,18 @@ export async function setReaction(
 
 // --- reading an update --------------------------------------------------------
 
-type TgMessage = { message_id?: unknown; chat?: { id?: unknown }; text?: unknown; caption?: unknown };
+type TgMessage = {
+  message_id?: unknown;
+  chat?: { id?: unknown };
+  text?: unknown;
+  caption?: unknown;
+  /** Channel posts: the admin's name, when the channel signs messages. */
+  author_signature?: unknown;
+  /** Group messages: the person who wrote it. */
+  from?: { first_name?: unknown; last_name?: unknown; is_bot?: unknown };
+};
 
-export type IncomingMessage = { chatId: bigint; messageId: number; text: string; edited: boolean };
+export type IncomingMessage = { chatId: bigint; messageId: number; text: string; edited: boolean; sender: string | null };
 
 /** Pull the one message we care about out of a Telegram update, or null. */
 export function readUpdate(update: unknown): IncomingMessage | null {
@@ -95,5 +104,11 @@ export function readUpdate(update: unknown): IncomingMessage | null {
   if (typeof id !== "number" || !Number.isInteger(id)) return null;
   if (typeof chat !== "number" || !Number.isSafeInteger(chat)) return null;
   if (!text.trim()) return null;
-  return { chatId: BigInt(chat), messageId: id, text: text.slice(0, 4000), edited: !fresh };
+  const name =
+    typeof m.author_signature === "string"
+      ? m.author_signature
+      : m.from && m.from.is_bot !== true
+        ? [m.from.first_name, m.from.last_name].filter((x) => typeof x === "string").join(" ")
+        : "";
+  return { chatId: BigInt(chat), messageId: id, text: text.slice(0, 4000), edited: !fresh, sender: name.trim().slice(0, 80) || null };
 }

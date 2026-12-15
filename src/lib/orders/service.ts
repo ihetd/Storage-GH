@@ -3,6 +3,7 @@ import { normalizeIraqiPhone } from "@/lib/shop-order";
 import { deliveryFormat } from "./export";
 import { ORDER_TYPES, orderProblems, type OrderProblem, type OrderType } from "./rules";
 import { BusyError, SoldOutError, mergeLines, orderTransaction, returnStock, takeStock } from "./stock";
+import { addCommission, removeCommission } from "./commission";
 
 // Everything that creates or changes an order goes through this file. Pages,
 // server actions and the Telegram webhook are thin callers: they check who is
@@ -21,7 +22,7 @@ export type DraftInput = {
   price: number | null;
   type: OrderType;
   issues: string[];
-  telegram?: { chatId: bigint; messageId: number };
+  telegram?: { chatId: bigint; messageId: number; sender?: string | null };
 };
 
 const clip = (s: string | null | undefined, max: number) => (s ?? "").trim().slice(0, max);
@@ -62,7 +63,7 @@ export async function createDraft(d: DraftInput): Promise<{ id: string; number: 
     // Insert-if-absent in one statement: the unique index on (chat, message)
     // decides the winner when Telegram delivers the same message twice at once.
     const inserted = await prisma.order.createMany({
-      data: [{ ...draftData(d), ...key, status: "DRAFT", source: "TELEGRAM", customerName: "A" }],
+      data: [{ ...draftData(d), ...key, sender: d.telegram.sender ?? null, status: "DRAFT", source: "TELEGRAM", customerName: "A" }],
       skipDuplicates: true,
     });
     const order = await prisma.order.findUniqueOrThrow({
@@ -191,6 +192,7 @@ export async function confirmDraft(orderId: string, input: ConfirmInput, userId:
         }),
       });
       await takeStock(tx, orderId, lines);
+      await addCommission(tx, orderId, userId);
       return tx.order.findUniqueOrThrow({
         where: { id: orderId },
         select: { number: true, telegramChatId: true, telegramMessageId: true },
@@ -275,6 +277,8 @@ function runStatusChange(orderId: string, next: StaffStatus): Promise<StatusResu
         order.items.flatMap((i) => (i.productVariantId ? [{ productVariantId: i.productVariantId, qty: i.qty }] : [])),
       );
     }
+    // A cancelled or returned order no longer earns its commission.
+    if (closing) await removeCommission(tx, orderId);
     return { ok: true, telegram: telegramRef(order) };
   });
 }

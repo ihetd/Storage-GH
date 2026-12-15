@@ -7,7 +7,7 @@ import { deleteMoneyEntry, repayPartner, saveMoneyEntry, saveOpeningBalance } fr
 import { useFormAction } from "@/lib/use-form-action";
 import { DeleteButton } from "@/components/delete-button";
 import { btnPrimary, btnSecondary, inputClass } from "@/components/ui";
-import { PARTNERS, digitsOnly, formatIQD } from "@/lib/money";
+import { COMMISSION_NAME, PARTNERS, digitsOnly, formatIQD } from "@/lib/money";
 
 type Entry = {
   id: string;
@@ -190,7 +190,7 @@ export function EntryRow({
         {entry.note ? <div dir="auto" className="whitespace-pre-wrap break-words text-xs text-cream/60">{entry.note}</div> : null}
         {entry.paidBy ? (
           <div dir="auto" className="text-xs text-gold/80">
-            دفع {entry.paidBy}{entry.repaid ? " · تم التسديد" : " · لم يُسدَّد"}
+            {entry.paidBy === COMMISSION_NAME ? `${entry.paidBy} يطلب` : `دفع ${entry.paidBy}`}{entry.repaid ? " · تم التسديد" : " · لم يُسدَّد"}
           </div>
         ) : null}
       </button>

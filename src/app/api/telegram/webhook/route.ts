@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   // Only the one configured channel is read; the bot may be added elsewhere.
   if (!msg || msg.chatId !== cfg.chatId) return NextResponse.json({ ok: true });
 
-  const draft = draftFromMessage(msg.text, "TELEGRAM", { chatId: msg.chatId, messageId: msg.messageId });
+  const draft = draftFromMessage(msg.text, "TELEGRAM", { chatId: msg.chatId, messageId: msg.messageId, sender: msg.sender });
   const ref = { chatId: msg.chatId, messageId: msg.messageId };
 
   try {

@@ -9,7 +9,7 @@ import {
   formatIQD,
   isMonth,
   monthRange,
-  PARTNERS,
+  OWED_NAMES,
   todayBaghdad,
 } from "@/lib/money";
 import { EntryRow, OpeningBalanceForm, QuickAdd, RepayButton } from "./money-forms";
@@ -99,7 +99,7 @@ export default async function MoneyPage({
     ...e,
     left: e.amount - e.repayments.reduce((a, r) => a + r.amount, 0),
   }));
-  const owed = PARTNERS.map((name) => {
+  const owed = OWED_NAMES.map((name) => {
     const rows = owedRows.filter((e) => e.paidBy === name && e.left > 0);
     return { name, total: rows.reduce((a, e) => a + e.left, 0), entries: rows };
   }).filter((o) => o.total > 0);
