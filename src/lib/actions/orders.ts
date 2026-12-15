@@ -11,6 +11,8 @@ import {
   confirmDraft,
   createDraft,
   editOrder,
+  markTelegramEditChecked,
+  telegramRefOfOrder,
   sendToDeliveryAgain,
   type ConfirmInput,
   type StaffStatus,
@@ -96,6 +98,8 @@ export async function saveOrderEdit(formData: FormData): Promise<FormState> {
   const res = await editOrder(id, { ...input, customerName: String(formData.get("customerName") ?? "") }, { id: user.id, name: user.name || user.username });
   if (!res.ok) return { error: res.problems?.length ? res.problems.map((c) => PROBLEM_TEXT[c]).join(" ") : res.error };
   refresh();
+  // A message flagged for an edit goes back to "confirmed" once a person has dealt with it.
+  if (res.changes.length > 0) after(async () => setReaction(await telegramRefOfOrder(id), REACTION.confirmed));
   return { ok: true };
 }
 
@@ -114,5 +118,14 @@ export async function sendOrderAgain(orderId: string): Promise<ActionResult> {
   const res = await sendToDeliveryAgain(orderId, { id: user.id, name: user.name || user.username });
   if (!res.ok) return { error: res.error };
   refresh();
+  return {};
+}
+
+export async function ackTelegramEdit(orderId: string): Promise<ActionResult> {
+  const user = await requireRole([...STAFF]);
+  const res = await markTelegramEditChecked(orderId, { id: user.id, name: user.name || user.username });
+  if (!res.ok) return { error: res.error };
+  refresh();
+  after(() => setReaction(res.telegram, REACTION.confirmed));
   return {};
 }

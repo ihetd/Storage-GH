@@ -467,3 +467,69 @@ export async function sendToDeliveryAgain(
     return { ok: true as const };
   });
 }
+
+// --- a Telegram message edited after its order was confirmed ----------------------
+
+/** Field names used in the change history for Telegram edits. */
+export const TELEGRAM_EDIT = "Telegram message";
+export const TELEGRAM_EDIT_CHECKED = "Telegram edit checked";
+
+const sameText = (a: string, b: string) => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+/**
+ * The channel message of an order a person already confirmed was edited.
+ * The order is NOT changed (stock and the delivery file depend on it); the new
+ * text is kept in the order's history so a person can compare and decide.
+ * Returns the message to flag, or null when there is nothing new to say.
+ */
+export async function noteEditAfterConfirm(d: DraftInput): Promise<TelegramRef> {
+  if (!d.telegram) return null;
+  const order = await prisma.order.findUnique({
+    where: { telegramChatId_telegramMessageId: { telegramChatId: d.telegram.chatId, telegramMessageId: d.telegram.messageId } },
+    select: { id: true, status: true, rawMessage: true, changes: { orderBy: { createdAt: "desc" }, select: { changes: true } } },
+  });
+  if (!order || order.status === "DRAFT" || order.status === "CANCELLED" || order.status === "RETURNED") return null;
+
+  const next = d.rawMessage.slice(0, 4000);
+  let current = order.rawMessage ?? "";
+  for (const c of order.changes) {
+    const line = (c.changes as OrderChangeLine[]).find((l) => l.field === TELEGRAM_EDIT);
+    if (line) {
+      current = line.to;
+      break;
+    }
+  }
+  if (sameText(current, next)) return null;
+
+  await prisma.orderChange.create({
+    data: { orderId: order.id, userId: null, userName: "Telegram", changes: [{ field: TELEGRAM_EDIT, from: current, to: next }] },
+  });
+  return { chatId: d.telegram.chatId, messageId: d.telegram.messageId };
+}
+
+/** A person looked at the edited message and the order needs no change. */
+export async function markTelegramEditChecked(
+  orderId: string,
+  user: { id: string; name: string },
+): Promise<{ ok: true; telegram: TelegramRef } | { ok: false; error: string }> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { telegramChatId: true, telegramMessageId: true, changes: { orderBy: { createdAt: "desc" }, take: 1, select: { changes: true } } },
+  });
+  const waiting = (order?.changes[0]?.changes as OrderChangeLine[] | undefined)?.some((l) => l.field === TELEGRAM_EDIT);
+  if (!order || !waiting) return { ok: false, error: "Nothing is waiting to be checked on this order." };
+  await prisma.orderChange.create({
+    data: { orderId, userId: user.id, userName: user.name, changes: [{ field: TELEGRAM_EDIT_CHECKED, from: "edited message", to: "checked, order is right" }] },
+  });
+  return { ok: true, telegram: telegramRefOf(order) };
+}
+
+function telegramRefOf(o: { telegramChatId: bigint | null; telegramMessageId: number | null }): TelegramRef {
+  return o.telegramChatId !== null && o.telegramMessageId !== null ? { chatId: o.telegramChatId, messageId: o.telegramMessageId } : null;
+}
+
+/** The channel message an order came from, if any. */
+export async function telegramRefOfOrder(orderId: string): Promise<TelegramRef> {
+  const o = await prisma.order.findUnique({ where: { id: orderId }, select: { telegramChatId: true, telegramMessageId: true } });
+  return o ? telegramRefOf(o) : null;
+}

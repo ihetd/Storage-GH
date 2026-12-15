@@ -5,11 +5,12 @@ import { requireRole } from "@/lib/rbac";
 import { dayRange, dayShort, dayTitle, parseDay, shiftDay, shopDay } from "@/lib/orders/days";
 import { DELIVERY_FORMATS } from "@/lib/orders/export";
 import { PROVINCES } from "@/lib/orders/intake";
-import type { OrderChangeLine } from "@/lib/orders/service";
+import { TELEGRAM_EDIT, TELEGRAM_EDIT_CHECKED, type OrderChangeLine } from "@/lib/orders/service";
 import { Card, EmptyState, PageHeader, btnSecondary, inputClass } from "@/components/ui";
 import { CatalogProvider } from "./catalog";
 import { DraftCard } from "./draft-card";
 import { SendAgain } from "./send-again";
+import { TelegramEdited } from "./telegram-edit";
 import { ExportButton } from "./export-button";
 import { OrderEdit } from "./order-edit";
 import { OrderStatus } from "./order-status";
@@ -332,7 +333,11 @@ type FullOrder = Prisma.OrderGetPayload<{
 
 function OrderCard({ o }: { o: FullOrder }) {
   const open = !o.stockReturned && groupOf(o.status) !== "closed";
-  const lastChange = o.changes[0]?.createdAt ?? null;
+  const linesOf = (ch: (typeof o.changes)[number]) => ch.changes as OrderChangeLine[];
+  // Notes about the Telegram message are not changes to the order itself.
+  const isNote = (ch: (typeof o.changes)[number]) => linesOf(ch).every((l) => l.field === TELEGRAM_EDIT || l.field === TELEGRAM_EDIT_CHECKED);
+  const lastChange = o.changes.find((ch) => !isNote(ch))?.createdAt ?? null;
+  const telegramEdit = o.changes[0] ? linesOf(o.changes[0]).find((l) => l.field === TELEGRAM_EDIT) : undefined;
   const changedAfterExport = o.exportedAt !== null && lastChange !== null && lastChange > o.exportedAt;
 
   return (
@@ -377,6 +382,7 @@ function OrderCard({ o }: { o: FullOrder }) {
               Changed after it was sent to delivery. The delivery company has the old details.
             </p>
           ) : null}
+          {telegramEdit && open ? <TelegramEdited id={o.id} before={telegramEdit.from} now={telegramEdit.to} /> : null}
           {changedAfterExport && o.status === "CONFIRMED" ? (
             <SendAgain id={o.id} number={o.number} />
           ) : null}
