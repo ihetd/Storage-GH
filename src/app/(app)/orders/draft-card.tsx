@@ -23,6 +23,8 @@ export type Draft = {
   type: string;
   total: number;
   createdAt: string;
+  /** Other live orders with the same phone from the last few days. */
+  twins?: { number: number; samePrice: boolean; confirmed: boolean }[];
 };
 
 // What the parser's warning codes mean, in the reviewer's words.
@@ -68,6 +70,19 @@ export function DraftCard({ draft }: { draft: Draft }) {
             </li>
           ))}
         </ul>
+      ) : null}
+
+      {draft.twins && draft.twins.length > 0 ? (
+        <p role="note" className="mt-3 rounded-lg border border-warn-edge bg-warn-ink/60 px-3 py-2 text-sm text-warn-soft">
+          <strong>Possibly the same order twice.</strong> Same phone as{" "}
+          {draft.twins.map((t, i) => (
+            <span key={t.number}>
+              {i > 0 ? ", " : ""}#{t.number} ({t.confirmed ? "already confirmed" : "waiting"}
+              {t.samePrice ? ", same price" : ""})
+            </span>
+          ))}
+          . Confirm only one, and press “Not an order” on the copy.
+        </p>
       ) : null}
 
       <div className="mt-4 grid gap-5 lg:grid-cols-2">

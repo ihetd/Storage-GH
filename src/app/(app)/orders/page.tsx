@@ -88,6 +88,22 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   }));
 
   const waiting = dayOrders.filter((o) => groupOf(o.status) === "waiting");
+
+  // The same customer posted twice is the usual way an order gets shipped
+  // twice. Look three days back for other live orders with the same phone.
+  const draftPhones = [...new Set(waiting.filter((o) => o.status === "DRAFT" && o.phone).map((o) => o.phone))];
+  const samePhone = draftPhones.length
+    ? await prisma.order.findMany({
+        where: {
+          phone: { in: draftPhones },
+          createdAt: { gte: new Date(from.getTime() - 3 * 86_400_000), lt: to },
+          status: { notIn: ["CANCELLED", "RETURNED"] },
+        },
+        orderBy: { number: "asc" },
+        select: { id: true, number: true, phone: true, total: true, status: true },
+        take: 500,
+      })
+    : [];
   const confirmed = dayOrders.filter((o) => groupOf(o.status) === "confirmed").reverse(); // newest first
   const closed = dayOrders.filter((o) => groupOf(o.status) === "closed").reverse();
 
@@ -257,6 +273,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       type: o.type,
                       total: o.total,
                       createdAt: when(o.createdAt),
+                      twins: samePhone
+                        .filter((t) => t.phone === o.phone && t.id !== o.id)
+                        .map((t) => ({ number: t.number, samePrice: t.total === o.total, confirmed: t.status !== "DRAFT" })),
                     }}
                   />
                 ) : (
