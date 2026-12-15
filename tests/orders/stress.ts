@@ -7,7 +7,7 @@
 // products it creates itself (named "FUZZ …"), which it removes at the end.
 
 import { prisma } from "@/lib/prisma";
-import { DELIVERY_FORMATS, buildDeliveryFile } from "@/lib/orders/export";
+import { boxyFormat, buildDeliveryFile, primeFormat } from "@/lib/orders/export";
 import { orderProblems } from "@/lib/orders/rules";
 import { changeStatus, confirmDraft, createDraft, type DraftInput } from "@/lib/orders/service";
 
@@ -185,7 +185,7 @@ async function main() {
   });
   // Column of the amount to collect in each company's file.
   const PRICE_COLUMN: Record<string, number> = { prime: 7, boxy: 9 };
-  for (const format of DELIVERY_FORMATS) {
+  for (const format of [primeFormat, boxyFormat]) {
     const file = buildDeliveryFile(confirmed, format);
     for (const row of file.rows) {
       const price = row[PRICE_COLUMN[format.id]];
