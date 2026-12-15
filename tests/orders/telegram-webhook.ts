@@ -82,6 +82,29 @@ async function main() {
   check((await send({ update_id: 9, channel_post: { message_id: "x", chat: { id: CHAT }, text: ORDER } })).status === 200, "a broken message id is ignored");
   check((await drafts()).length === 2, "and saves nothing");
 
+  // A message edited AFTER a person confirmed its order: the order must stay
+  // as it is, and the edit must be kept for a person to look at.
+  await prisma.order.updateMany({ where: { telegramChatId: BigInt(CHAT), telegramMessageId: 4 }, data: { status: "CONFIRMED" } });
+  const EDITED = ORDER.replace("07712345678", "07799999999");
+  const edit = (id: number) => send({ update_id: id, edited_channel_post: { message_id: 4, chat: { id: CHAT }, text: EDITED } });
+  const notes = async () =>
+    prisma.orderChange.findMany({ where: { order: { telegramChatId: BigInt(CHAT), telegramMessageId: 4 } }, orderBy: { createdAt: "asc" } });
+  await edit(10);
+  d = await drafts();
+  let n = await notes();
+  check(d[0].phone === "07712345678" && d[0].status === "CONFIRMED", "an edit after confirming does not change the order");
+  check(n.length === 1 && JSON.stringify(n[0].changes).includes("07799999999"), "the edited text is kept in the order's history");
+  check(lastEmoji(4) === "🤔", "the message gets the 'needs a look' emoji");
+  await Promise.all([edit(11), edit(12)]);
+  n = await notes();
+  check(n.length <= 2 && new Set(n.map((x) => JSON.stringify(x.changes))).size === 1, "the same edit delivered again adds nothing new");
+  await send({ update_id: 13, edited_channel_post: { message_id: 4, chat: { id: CHAT }, text: ORDER + "  " } });
+  check((await notes()).length === n.length + 1, "editing it back is recorded too");
+  await prisma.order.updateMany({ where: { telegramChatId: BigInt(CHAT), telegramMessageId: 4 }, data: { status: "CANCELLED" } });
+  const before = (await notes()).length;
+  await edit(14);
+  check((await notes()).length === before, "an edit to a cancelled order's message is ignored");
+
   await prisma.order.deleteMany({ where: { telegramChatId: BigInt(CHAT) } });
   console.log(failures.length ? `\nFAILED: ${failures.length}` : "\nPASS");
   process.exitCode = failures.length ? 1 : 0;

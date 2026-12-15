@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { confirmOrder, setOrderStatus } from "@/lib/actions/orders";
 import { useFormAction } from "@/lib/use-form-action";
 import { ORDER_TYPES } from "@/lib/orders/rules";
@@ -55,7 +55,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
   const priceUnsure = draft.issues.some((i) => i.startsWith("price_"));
   const picked = pickedItems(lines);
   const { catalog } = useCatalog();
-  const closest = closestProducts(draft.productText, catalog);
+  const closest = useMemo(() => closestProducts(draft.productText, catalog), [draft.productText, catalog]);
   // A suggestion fills the first empty row; the size is still chosen by hand.
   const pickSuggestion = (productId: string) => {
     const free = lines.find((l) => !l.productId);

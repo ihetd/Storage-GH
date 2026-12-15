@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { draftFromMessage, looksLikeOrder } from "@/lib/orders/intake";
-import { createDraft, refreshDraftFromEdit } from "@/lib/orders/service";
+import { createDraft, noteEditAfterConfirm, refreshDraftFromEdit } from "@/lib/orders/service";
 import { REACTION, readUpdate, secretMatches, setReaction, telegramConfig } from "@/lib/orders/telegram";
 
 // POST /api/telegram/webhook
@@ -37,6 +37,13 @@ export async function POST(req: Request) {
       // An edit only matters while the order is still waiting for review.
       if (looksLikeOrder(draft) && (await refreshDraftFromEdit(draft))) {
         await setReaction(ref, draft.issues.length ? REACTION.needsCheck : REACTION.received);
+        revalidatePath("/orders");
+        return NextResponse.json({ ok: true });
+      }
+      // Already confirmed: the order is left as it is, and a person is told.
+      const flagged = await noteEditAfterConfirm(draft);
+      if (flagged) {
+        await setReaction(flagged, REACTION.needsCheck);
         revalidatePath("/orders");
       }
       return NextResponse.json({ ok: true });

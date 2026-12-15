@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { secretMatches } from "@/lib/orders/telegram";
+import { REACTION, secretMatches } from "@/lib/orders/telegram";
 
 // POST /api/telegram/setup   { "action": "find-chat" | "connect" | "status" }
 //
@@ -83,9 +83,19 @@ export async function POST(req: Request) {
       waiting: info.pending_update_count ?? null,
       lastError: info.last_error_message ?? null,
       lastErrorAt: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
+      // A channel can limit reactions to a short list; an emoji outside it is refused.
+      refusedEmoji: missingReactions(chat?.ok ? chat.result : null),
       chat: chat ? (chat.ok ? ((chat.result as TgChat).title ?? (chat.result as TgChat).type ?? "found") : `not reachable: ${chat.description}`) : "TELEGRAM_CHAT_ID is not set",
     });
   }
 
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
+}
+
+/** Which of the bot's four emoji the chat does not allow. Empty when all are allowed. */
+function missingReactions(chat: unknown): string[] {
+  const allowed = (chat as { available_reactions?: { type?: string; emoji?: string }[] } | null)?.available_reactions;
+  if (!Array.isArray(allowed)) return []; // no list means every emoji is allowed
+  const set = new Set(allowed.map((r) => r.emoji));
+  return Object.values(REACTION).filter((e) => !set.has(e));
 }
