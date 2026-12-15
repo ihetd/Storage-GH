@@ -135,3 +135,55 @@ to R2 with a presigned URL.
 - Product photos go through Next's image optimizer, but only from the R2
   bucket's `products/` prefix (`R2_PUBLIC_BASE_URL`, read at build time). Any
   other image URL is shown as-is.
+
+## Orders
+
+`/orders` (admins and editors) is the one place every order passes through.
+
+| Where it comes from | How it arrives | Stock |
+| --- | --- | --- |
+| gymhood.cc checkout | saved as **New**, stock taken at checkout | taken |
+| Telegram orders channel | saved as a **draft** by `/api/telegram/webhook` | untouched |
+| Pasted by staff | saved as a **draft** | untouched |
+
+A draft is only a reading of a message. A person compares it with the message,
+picks the real product and size, and presses Confirm; that single step takes the
+stock. Cancelling or returning an order puts its stock back, once. Nothing is
+ever confirmed automatically.
+
+Layout of the code:
+
+- `src/lib/order-parser/` reads a message into fields and lists what it is unsure of. Pure.
+- `src/lib/orders/rules.ts` what a valid order is (price, phone, province, address, items). Pure.
+- `src/lib/orders/stock.ts` taking and returning stock inside a transaction.
+- `src/lib/orders/service.ts` every change to an order: draft, confirm, status.
+- `src/lib/orders/export.ts` the delivery company's file. One `DeliveryFormat` per company. Pure.
+- `src/lib/orders/telegram.ts` reading Telegram updates and setting the emoji.
+- `src/lib/actions/orders.ts`, `src/app/api/**` thin callers: permission check, then the service.
+
+The delivery file leaves out any order with a missing price, phone, province or
+address and says which. An exported order is not exported again; "Download the
+last file again" re-creates a lost file.
+
+### Telegram
+
+The emoji on a channel message shows what happened to it:
+👀 received, 🤔 received but something needs a look, 👍 confirmed, 👎 cancelled.
+No emoji means the message was not read as an order.
+
+Setup (once):
+
+1. Create a bot with @BotFather and save its token in `~/gymhood-sync/telegram-bot-token.txt`.
+2. Add the bot to the orders channel as an admin.
+3. Post a message in the channel, then `node scripts/telegram-setup.mjs find-chat`.
+4. `node scripts/telegram-setup.mjs connect https://storage-gh.vercel.app`
+5. Set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `TELEGRAM_CHAT_ID` in Vercel and redeploy.
+
+Until all three are set the webhook answers 503 and reads nothing.
+
+### Tests
+
+```bash
+npx tsx tests/orders/stress.ts            # 1,000 random order scenarios, local database only
+npx tsx tests/orders/telegram-webhook.ts  # webhook end to end, see the file's header
+```

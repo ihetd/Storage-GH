@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { draftFromMessage, looksLikeOrder } from "@/lib/orders/intake";
+import { createDraft, refreshDraftFromEdit } from "@/lib/orders/service";
+import { REACTION, readUpdate, secretMatches, setReaction, telegramConfig } from "@/lib/orders/telegram";
+
+// POST /api/telegram/webhook
+// Telegram calls this for every message in the orders channel. A message that
+// reads as an order becomes a DRAFT for a person to check; it is never
+// confirmed here, and stock is never touched here.
+//
+// Always answers 200 once the caller is proven to be Telegram: any other
+// answer makes Telegram resend the same message for hours.
+export async function POST(req: Request) {
+  const cfg = telegramConfig();
+  if (!cfg) return NextResponse.json({ error: "Telegram is not set up." }, { status: 503 });
+  if (!secretMatches(req.headers.get("x-telegram-bot-api-secret-token"), cfg.secret)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  let update: unknown;
+  try {
+    update = await req.json();
+  } catch {
+    return NextResponse.json({ ok: true });
+  }
+
+  const msg = readUpdate(update);
+  // Only the one configured channel is read; the bot may be added elsewhere.
+  if (!msg || msg.chatId !== cfg.chatId) return NextResponse.json({ ok: true });
+
+  const draft = draftFromMessage(msg.text, "TELEGRAM", { chatId: msg.chatId, messageId: msg.messageId });
+  const ref = { chatId: msg.chatId, messageId: msg.messageId };
+
+  try {
+    if (msg.edited) {
+      // An edit only matters while the order is still waiting for review.
+      if (looksLikeOrder(draft) && (await refreshDraftFromEdit(draft))) {
+        await setReaction(ref, draft.issues.length ? REACTION.needsCheck : REACTION.received);
+        revalidatePath("/orders");
+      }
+      return NextResponse.json({ ok: true });
+    }
+
+    // Ordinary chat in the channel (no phone, no price) is left alone.
+    if (!looksLikeOrder(draft)) return NextResponse.json({ ok: true });
+
+    const saved = await createDraft(draft);
+    if (saved.created) {
+      // The emoji is the proof, in the channel, that the message was taken.
+      await setReaction(ref, draft.issues.length ? REACTION.needsCheck : REACTION.received);
+      revalidatePath("/orders");
+    }
+  } catch (e) {
+    // Let Telegram retry: the message is not saved yet, and saving is idempotent.
+    console.error("telegram webhook failed", e instanceof Error ? e.message : "unknown");
+    return NextResponse.json({ error: "try again" }, { status: 500 });
+  }
+  return NextResponse.json({ ok: true });
+}

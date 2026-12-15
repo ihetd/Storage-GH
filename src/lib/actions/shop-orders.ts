@@ -3,14 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireRole } from "@/lib/rbac";
 import { DELIVERY_FEE } from "@/lib/shop";
 import { GOVERNORATES, normalizeIraqiPhone } from "@/lib/shop-order";
-import type { ActionResult } from "./types";
+import { BusyError, SoldOutError, orderTransaction, takeStock } from "@/lib/orders/stock";
 
-// Placing an order is the one thing a stranger can write to the database, so
-// nothing from the browser is trusted: prices, names and stock are all looked
-// up again here, and only variant ids and quantities are taken from the cart.
+// The public store's checkout. This is the one thing a stranger can write to
+// the database, so nothing from the browser is trusted: prices, names and
+// stock are all looked up again here, and only variant ids and quantities are
+// taken from the cart.
 
 const orderSchema = z.object({
   name: z.string().trim().min(2, "اكتب الاسم.").max(80),
@@ -31,11 +31,7 @@ export type PlaceOrderResult =
   | { ok: true; number: number; total: number }
   | { ok: false; error: string; soldOut?: string[] };
 
-class SoldOut extends Error {
-  constructor(public variantId: string) {
-    super("sold out");
-  }
-}
+const MAX_ORDERS_PER_PHONE_PER_HOUR = 3;
 
 export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
   const parsed = orderSchema.safeParse(input);
@@ -53,9 +49,9 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
 
   // A real customer does not place many orders in an hour; a script does.
   const recent = await prisma.order.count({
-    where: { phone, createdAt: { gt: new Date(Date.now() - 3_600_000) } },
+    where: { phone, source: "STORE", createdAt: { gt: new Date(Date.now() - 3_600_000) } },
   });
-  if (recent >= 3) {
+  if (recent >= MAX_ORDERS_PER_PHONE_PER_HOUR) {
     return { ok: false, error: "استلمنا طلباتك. للمساعدة راسلنا على الواتساب." };
   }
 
@@ -91,9 +87,12 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const total = subtotal + DELIVERY_FEE;
 
   try {
-    const order = await prisma.$transaction(async (tx) => {
+    const order = await orderTransaction(async (tx) => {
       const created = await tx.order.create({
         data: {
+          source: "STORE",
+          status: "NEW",
+          stockTaken: true,
           customerName: data.name,
           phone,
           governorate: data.governorate,
@@ -106,96 +105,22 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
         },
         select: { id: true, number: true },
       });
-      for (const item of items) {
-        // Only succeeds while enough is on the shelf, so two customers buying
-        // the last piece at the same moment cannot both get it.
-        const took = await tx.productVariant.updateMany({
-          where: { id: item.productVariantId, quantity: { gte: item.qty } },
-          data: { quantity: { decrement: item.qty } },
-        });
-        if (took.count !== 1) throw new SoldOut(item.productVariantId);
-        const after = await tx.productVariant.findUniqueOrThrow({
-          where: { id: item.productVariantId },
-          select: { quantity: true },
-        });
-        await tx.stockAdjustment.create({
-          data: {
-            productVariantId: item.productVariantId,
-            delta: -item.qty,
-            resultingQty: after.quantity,
-            source: "STORE_ORDER",
-            externalRef: `order:${created.id}`,
-          },
-        });
-      }
+      await takeStock(tx, created.id, items);
       return created;
     });
 
-    revalidatePath("/dashboard/orders");
+    revalidatePath("/orders");
     revalidatePath("/");
     return { ok: true, number: order.number, total };
   } catch (e) {
-    if (e instanceof SoldOut) {
+    if (e instanceof SoldOutError) {
       return {
         ok: false,
         error: "أحد القياسات نفد وتمت إزالته من السلة. راجع السلة ثم أكمل الطلب.",
         soldOut: [e.variantId],
       };
     }
+    if (e instanceof BusyError) return { ok: false, error: "الموقع مشغول الآن. حاول مرة أخرى بعد لحظات." };
     throw e;
   }
-}
-
-// --- Staff side -------------------------------------------------------------
-
-const STATUSES = ["NEW", "CONFIRMED", "SHIPPED", "DELIVERED", "CANCELLED", "RETURNED"] as const;
-type Status = (typeof STATUSES)[number];
-const GIVES_STOCK_BACK: Status[] = ["CANCELLED", "RETURNED"];
-
-export async function setOrderStatus(orderId: string, status: string): Promise<ActionResult> {
-  await requireRole(["ADMIN"]);
-  if (!STATUSES.includes(status as Status)) return { error: "Unknown status." };
-  const next = status as Status;
-
-  const result = await prisma.$transaction(async (tx) => {
-    const order = await tx.order.findUnique({
-      where: { id: orderId },
-      select: { status: true, stockReturned: true, items: { select: { productVariantId: true, qty: true } } },
-    });
-    if (!order) return { error: "Order not found." };
-    if (order.stockReturned && !GIVES_STOCK_BACK.includes(next)) {
-      // Its pieces are back on the shelf and may have been sold again.
-      return { error: "This order was cancelled and its stock returned. Ask the customer to order again." };
-    }
-
-    const giveBack = GIVES_STOCK_BACK.includes(next) && !order.stockReturned;
-    if (giveBack) {
-      for (const item of order.items) {
-        if (!item.productVariantId) continue;
-        const v = await tx.productVariant.update({
-          where: { id: item.productVariantId },
-          data: { quantity: { increment: item.qty } },
-          select: { quantity: true },
-        });
-        await tx.stockAdjustment.create({
-          data: {
-            productVariantId: item.productVariantId,
-            delta: item.qty,
-            resultingQty: v.quantity,
-            source: "STORE_RETURN",
-            externalRef: `order-return:${orderId}`,
-          },
-        });
-      }
-    }
-    await tx.order.update({
-      where: { id: orderId },
-      data: { status: next, ...(giveBack ? { stockReturned: true } : {}) },
-    });
-    return {};
-  });
-
-  revalidatePath("/dashboard/orders");
-  revalidatePath("/");
-  return result;
 }
