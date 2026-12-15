@@ -270,7 +270,18 @@ export function generateCase(id: number, rng: Rng): Case {
     out = out.map((l) => (/\d|[٠-٩]/.test(l) ? "\u200F" + l.replace(/([0-9٠-٩+][0-9٠-٩ +-]*[0-9٠-٩])/, "\u202A$1\u202C") : l));
   }
 
-  const provinceAmbiguous = provStyle === "omitted" && (AREA_PROVINCES.get(foldName(area))?.size || 0) > 1;
+  // No province written, and the name fits more than one province. Two ways:
+  //  - the same official name exists in several provinces;
+  //  - the text reads "<generic word> <name>" ("حي السكك"), where the whole phrase is an
+  //    official area of one province and the bare name ("السكك") an official area of another.
+  //    Customers put "حي"/"منطقة" in front of almost any name, so the text alone cannot say
+  //    which is meant: the reader must ask a person instead of choosing a city silently.
+  const provincesOf = (name: string) => AREA_PROVINCES.get(foldName(name)) ?? new Set<string>();
+  const generic = areaText.match(/^(?:منطقة|المنطقة|حي|الحي|ناحية|قضاء|مدينة)\s+/);
+  const whole = provincesOf(areaText);
+  const bareElsewhere = !!generic && whole.size > 0 && [...provincesOf(areaText.slice(generic[0].length))].some((g) => !whole.has(g));
+  const SURE = new Set(["المنطقة الخضراء"]); // confirmed by the owner as always Baghdad
+  const provinceAmbiguous = provStyle === "omitted" && !SURE.has(area) && ((provincesOf(area).size || 0) > 1 || bareElsewhere);
   if (provinceAmbiguous) tags.push("prov:omitted-ambiguous-area");
 
   return {
