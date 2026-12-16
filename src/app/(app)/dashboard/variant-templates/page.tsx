@@ -16,7 +16,6 @@ export default async function VariantTemplatesPage() {
     <div>
       <PageHeader
         title="Variant templates"
-        description="Reusable option sets (e.g. sizes, colors) you can apply when creating a product."
       />
 
       <Card className="mb-6">

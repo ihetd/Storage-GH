@@ -39,7 +39,6 @@ export default async function NewScheduledProductPage() {
     <div>
       <PageHeader
         title="New scheduled product"
-        description="Enter it as you would any product. It stays here, visible only to you, until you move it into stock."
       />
       <Card>
         <ProductForm categories={categories} templates={templates} scheduled />

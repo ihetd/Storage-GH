@@ -148,7 +148,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     <CatalogProvider catalog={catalog} provinces={PROVINCES}>
       <PageHeader
         title="Orders"
-        description="One day at a time. Confirming takes the pieces from stock; cancelling puts them back."
         actions={<ExportButton waiting={waitingExport} last={lastFile} companies={DELIVERY_FORMATS.map((f) => ({ id: f.id, name: f.name }))} />}
       />
 
@@ -176,7 +175,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           <form action="/orders" role="search" className="flex min-w-0 items-end gap-2">
             <div className="min-w-0 flex-1">
               <label htmlFor="phone-find" className="mb-1 block text-xs font-medium text-cream/60">
-                Find an order by phone (all days)
+                Find by phone
               </label>
               <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="07…" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} sm:w-56`} />
             </div>

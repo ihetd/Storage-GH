@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import { boxyFormat, buildDeliveryFile, primeFormat } from "@/lib/orders/export";
 import { orderProblems } from "@/lib/orders/rules";
-import { changeStatus, confirmDraft, editOrder, createDraft, type DraftInput } from "@/lib/orders/service";
+import { changeStatus, confirmDraft, editOrder, createDraft, returnPart, type DraftInput } from "@/lib/orders/service";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
@@ -87,7 +87,7 @@ async function main() {
     await Promise.all(
       Array.from({ length: 10 }, async () => {
         scenarios++;
-        const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel", "edit", "edit", "edit-race", "edit-bad"]);
+        const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel", "edit", "edit", "edit-race", "edit-bad", "part", "part", "part-race"]);
         tally(kind);
         const items = Array.from({ length: int(1, 3) }, () => ({ variantId: pick(variantIds), qty: int(1, 3) }));
 
@@ -182,6 +182,37 @@ async function main() {
           if (after.changes.length !== 1) fail(`an edit wrote ${after.changes.length} change records instead of 1`);
           const same = await editOrder(id, edit, who);
           if (!same.ok || same.changes.length) fail("saving the same values again was recorded as a change");
+          return;
+        }
+        if (kind === "part" || kind === "part-race") {
+          // Some pieces come back while the rest stay on the order.
+          const who = { id: user.id, name: "stress" };
+          const rows = await prisma.orderItem.findMany({ where: { orderId: id } });
+          const pieces = rows.reduce((a, i) => a + i.qty, 0);
+          const one = pick(rows);
+          if (kind === "part-race") {
+            // Two partial returns, an edit and a full return at once: the shelf must still match.
+            await Promise.all([
+              returnPart(id, [{ itemId: one.id, qty: 1 }], null, who),
+              returnPart(id, [{ itemId: one.id, qty: 1 }], 20000, who),
+              editOrder(id, { ...goodFields, customerName: "علي", price: 30000, items }, who),
+              changeStatus(id, "RETURNED"),
+            ]);
+            const late = await returnPart(id, [{ itemId: one.id, qty: 1 }], null, who);
+            if (late.ok) fail("pieces were returned from an order that was already returned");
+            return;
+          }
+          const tooMany = await returnPart(id, [{ itemId: one.id, qty: one.qty + 1 }], null, who);
+          if (tooMany.ok) fail("more pieces came back than the order held");
+          const all = await returnPart(id, rows.map((i) => ({ itemId: i.id, qty: i.qty })), null, who);
+          if (all.ok) fail("a partial return took every piece");
+          const r = await returnPart(id, [{ itemId: one.id, qty: 1 }], pick([null, 20000]), who);
+          if (pieces === 1 ? r.ok : !r.ok) fail(`a partial return of 1 from ${pieces} pieces gave ok=${r.ok}`);
+          const after = await prisma.order.findUniqueOrThrow({ where: { id }, include: { items: true } });
+          const left = after.items.reduce((a, i) => a + i.qty, 0);
+          if (left !== (r.ok ? pieces - 1 : pieces)) fail(`after a partial return the order holds ${left} of ${pieces}`);
+          if (after.status !== "CONFIRMED" || after.stockReturned) fail("a partial return closed the order");
+          if (after.subtotal + after.deliveryFee !== after.total) fail("products + delivery no longer add up to the collected amount");
           return;
         }
         if (kind === "cancel") {

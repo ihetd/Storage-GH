@@ -32,7 +32,6 @@ export default async function ScheduledPage() {
     <div>
       <PageHeader
         title="Scheduled"
-        description="Products you have ordered but not received. Only you can see them — they stay out of the stock screens and the store until you move them in."
         actions={
           <Link href="/dashboard/scheduled/new" className={btnPrimary}>
             + New scheduled product

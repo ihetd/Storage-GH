@@ -29,7 +29,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader
         title="Products"
-        description="Your catalog. Variants and stock counts live inside each product."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Link href="/dashboard/products/import" className={btnSecondary}>
@@ -58,11 +57,6 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           </Link>
         ))}
       </nav>
-      {archived ? (
-        <p className="mb-3 text-sm text-cream/60">
-          Archived products keep their sizes, photo and history. They do not show in Stock, Orders or the shop until you restore them.
-        </p>
-      ) : null}
 
       {products.length === 0 && archived ? (
         <EmptyState>Nothing is archived.</EmptyState>
