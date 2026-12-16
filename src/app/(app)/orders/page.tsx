@@ -12,6 +12,7 @@ import { DraftCard } from "./draft-card";
 import type { AiPick } from "@/lib/orders/ai-picks";
 import { SendAgain } from "./send-again";
 import { TelegramEdited } from "./telegram-edit";
+import { AiConfirmed } from "./ai-confirmed";
 import { ExportButton } from "./export-button";
 import { OrderEdit } from "./order-edit";
 import { OrderStatus } from "./order-status";
@@ -389,6 +390,7 @@ function OrderCard({ o }: { o: FullOrder }) {
               Changed after it was sent to delivery. The delivery company has the old details.
             </p>
           ) : null}
+          {o.aiConfirmed && open ? <AiConfirmed id={o.id} /> : null}
           {telegramEdit && open ? <TelegramEdited id={o.id} before={telegramEdit.from} now={telegramEdit.to} /> : null}
           {changedAfterExport && o.status === "CONFIRMED" ? (
             <SendAgain id={o.id} number={o.number} />

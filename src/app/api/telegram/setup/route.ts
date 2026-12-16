@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { backfill, call, readd } from "@/lib/orders/backfill";
 import { parseDay } from "@/lib/orders/days";
 import { REACTION, secretMatches } from "@/lib/orders/telegram";
-import { aiEnabled, aiProvider, fillAiPicks } from "@/lib/orders/ai-picks";
+import { aiEnabled, aiProvider, autoConfirmOn, fillAiPicks } from "@/lib/orders/ai-picks";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 
@@ -84,6 +84,7 @@ export async function POST(req: Request) {
       refusedEmoji: missingReactions(chat?.ok ? chat.result : null),
       // Whether new drafts get their products pre-picked by the AI, and through which account.
       ai: aiProvider() ?? "off: set OPENROUTER_API_KEY (or ANTHROPIC_API_KEY)",
+      aiConfirmsByItself: aiProvider() !== null && autoConfirmOn(),
       aiSecondAccount: aiProvider() === "openrouter" && !!process.env.ANTHROPIC_API_KEY?.trim(),
       chat: chat ? (chat.ok ? ((chat.result as TgChat).title ?? (chat.result as TgChat).type ?? "found") : `not reachable: ${chat.description}`) : "TELEGRAM_CHAT_ID is not set",
     });

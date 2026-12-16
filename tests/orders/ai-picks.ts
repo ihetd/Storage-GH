@@ -2,8 +2,8 @@
 // answer is supplied by the test, so this costs nothing and needs no key.
 import { prisma } from "@/lib/prisma";
 import { draftFromMessage } from "@/lib/orders/intake";
-import { createDraft } from "@/lib/orders/service";
-import { fillAiPicks, firstThenSecond, readProducts, spent, stockList, toPicks, withoutPhones, type AiPick, type StockProduct } from "@/lib/orders/ai-picks";
+import { changeStatus, createDraft } from "@/lib/orders/service";
+import { autoConfirm, fillAiPicks, firstThenSecond, readProducts, spent, stockList, toPicks, withoutPhones, type AiPick, type StockProduct } from "@/lib/orders/ai-picks";
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -54,6 +54,8 @@ async function main() {
   check((await firstThenSecond(async () => null, other, "", "")) === null && second === 1, "an ordinary failure does not spend on the second account");
   check((await firstThenSecond(async () => one, other, "", "")) === one && second === 1, "while the first account works the second is never used");
 
+  // First the reading alone, with the AI kept to suggestions.
+  process.env.AI_AUTO_CONFIRM = "off";
   await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
   const text = "بجامه بوابه احمر L\n07838028775\nبغداد كرادة\nالحساب الكلي 35,000";
   const d = await createDraft(draftFromMessage(text, "TELEGRAM", { chatId: CHAT, messageId: 1 }));
@@ -66,6 +68,56 @@ async function main() {
   check((await fillAiPicks({ telegramChatId: CHAT }, 5, fake)) === 0 && asked === 1, "a draft that has a reading is not paid for twice");
   check((await fillAiPicks({ telegramChatId: CHAT })) === 0, "with no key set nothing is sent");
   await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
+
+  // Then the AI confirming by itself, on a real shelf of the test database.
+  process.env.AI_AUTO_CONFIRM = "on";
+  process.env.TELEGRAM_API_BASE = "http://127.0.0.1:9"; // emoji calls go nowhere
+  const catalog = await prisma.product.findMany({
+    where: { scheduled: false, archived: false },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, variants: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true, quantity: true } } },
+  });
+  const real = stockList(catalog);
+  const [num, prod] = [...real.byNumber].find(([, p]) => p.variants.some((v) => v.quantity >= 3))!;
+  const size = prod.variants.find((v) => v.quantity >= 3)!;
+  const sure = async () => ({ items: [{ asked: prod.name, product: num, size: size.label, qty: 1 }] });
+  const unsure = async () => ({ items: [{ asked: "شي غريب", product: null, size: "M", qty: 1 }] });
+  const order = (id: number, phone: string, body = "الحساب الكلي 35,000") =>
+    createDraft(draftFromMessage(`${prod.name} ${size.label}\n${phone}\nبغداد كرادة\n${body}`, "TELEGRAM", { chatId: CHAT, messageId: id, sender: "tester" }));
+  const shelf = async () => (await prisma.productVariant.findUniqueOrThrow({ where: { id: size.id } })).quantity;
+  const made: string[] = [];
+  try {
+    const a = await order(11, "07700000111");
+    made.push(a.id);
+    await fillAiPicks({ id: a.id }, 1, sure);
+    const done = await prisma.order.findUniqueOrThrow({ where: { id: a.id } });
+    check(done.status === "CONFIRMED" && done.aiConfirmed && done.stockTaken, "a complete reading is confirmed by the AI and marked as such");
+    check((await shelf()) === size.quantity - 1, "the piece left the shelf once");
+    check(!(await autoConfirm(a.id)).ok && (await shelf()) === size.quantity - 1, "it cannot be confirmed a second time");
+
+    const b = await order(12, "07700000111");
+    made.push(b.id);
+    await fillAiPicks({ id: b.id }, 1, sure);
+    check((await prisma.order.findUniqueOrThrow({ where: { id: b.id } })).status === "DRAFT", "a second order from the same phone waits for a person");
+
+    const c = await order(13, "07700000113");
+    made.push(c.id);
+    await fillAiPicks({ id: c.id }, 1, unsure);
+    check((await prisma.order.findUniqueOrThrow({ where: { id: c.id } })).status === "DRAFT", "an unsure product waits for a person");
+
+    const e = await order(14, "07700000114", "بدون سعر");
+    made.push(e.id);
+    await fillAiPicks({ id: e.id }, 1, sure);
+    const left = await prisma.order.findUniqueOrThrow({ where: { id: e.id } });
+    check(left.status === "DRAFT" && left.issues.length > 0, "a message with a warning (no price) waits for a person");
+    check((await shelf()) === size.quantity - 1, "nothing else left the shelf");
+  } finally {
+    for (const id of made) await changeStatus(id, "CANCELLED").catch(() => null);
+    const ids = (await prisma.order.findMany({ where: { telegramChatId: CHAT }, select: { id: true } })).map((o) => o.id);
+    await prisma.stockAdjustment.deleteMany({ where: { externalRef: { in: ids.flatMap((i) => [i, `order:${i}`, `order-return:${i}`]) } } }).catch(() => null);
+    await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
+    await prisma.productVariant.update({ where: { id: size.id }, data: { quantity: size.quantity } });
+  }
   await prisma.$disconnect();
 
   console.log(failed ? `\nFAIL: ${failed}` : "\nPASS");
