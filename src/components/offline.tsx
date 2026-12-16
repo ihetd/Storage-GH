@@ -23,7 +23,7 @@ export function Offline() {
         .then((reg) => {
           // Signed-in pages only; skip on the login page.
           if (location.pathname === "/login" || !navigator.onLine) return;
-          reg.active?.postMessage({ type: "warm", urls: ["/", "/money", "/money/report", "/dashboard"] });
+          reg.active?.postMessage({ type: "warm", urls: ["/", "/orders", "/money", "/money/report", "/money/profit", "/dashboard"] });
         })
         .catch(() => {});
     }
