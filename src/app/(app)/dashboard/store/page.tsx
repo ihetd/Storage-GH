@@ -20,6 +20,7 @@ export default async function StorePage() {
       shopSubtitle: true,
       shopDescription: true,
       price: true,
+      costPrice: true,
       category: { select: { name: true } },
       variants: { select: { quantity: true } },
     },
@@ -50,6 +51,7 @@ export default async function StorePage() {
                 shopSubtitle: p.shopSubtitle,
                 shopDescription: p.shopDescription,
                 price: p.price,
+                costPrice: p.costPrice,
               }}
             />
           ))}

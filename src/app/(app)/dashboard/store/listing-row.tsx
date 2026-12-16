@@ -17,6 +17,7 @@ export type Listing = {
   shopSubtitle: string | null;
   shopDescription: string | null;
   price: number | null;
+  costPrice: number | null;
 };
 
 const small = "mb-1 block text-xs font-medium text-cream/60";
@@ -95,6 +96,18 @@ export function ListingRow({ listing }: { listing: Listing }) {
           inputMode="numeric"
           defaultValue={listing.price ?? ""}
           placeholder="25000"
+          className={inputClass}
+        />
+      </div>
+      <div>
+        <label className={small} htmlFor={`c-${listing.id}`}>
+          Cost (IQD)
+        </label>
+        <input
+          id={`c-${listing.id}`}
+          name="costPrice"
+          inputMode="numeric"
+          defaultValue={listing.costPrice ?? ""}
           className={inputClass}
         />
       </div>
