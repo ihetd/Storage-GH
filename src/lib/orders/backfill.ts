@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { dayRange } from "./days";
 import { draftFromMessage, looksLikeOrder } from "./intake";
-import { createDraft } from "./service";
+import { changeStatus, createDraft } from "./service";
 import { REACTION, setReaction } from "./telegram";
 
 const API = () => process.env.TELEGRAM_API_BASE?.trim() || "https://api.telegram.org";
@@ -122,3 +122,39 @@ export async function backfill(token: string, chatId: string, day: string, input
   return { day, dryRun, done: done || id < 1, next: done || id < 1 ? null : id, rows };
 }
 
+
+// --- start one order over --------------------------------------------------------
+
+/**
+ * Remove the order made from a channel message and bring the message in again
+ * as a fresh draft. A confirmed order is cancelled first, so its pieces go back
+ * on the shelf (and any commission comes off) before it is removed.
+ * The message is read BEFORE anything is removed: if Telegram cannot give it,
+ * the order is left exactly as it was.
+ */
+export async function readd(token: string, chatId: string, messageId: number) {
+  const chat = BigInt(chatId);
+  const key = { telegramChatId_telegramMessageId: { telegramChatId: chat, telegramMessageId: messageId } };
+  const old = await prisma.order.findUnique({ where: key, select: { id: true, number: true, status: true, stockTaken: true, stockReturned: true } });
+  if (!old) return { id: messageId, result: "no order on the site for this message" };
+
+  const fwd = await call(token, "forwardMessage", { chat_id: chatId, from_chat_id: chatId, message_id: messageId, disable_notification: true });
+  if (!fwd.ok) return { id: messageId, result: "the message could not be read; the order was left as it is" };
+  const m = fwd.result as Forwarded;
+  const gone = await call(token, "deleteMessage", { chat_id: chatId, message_id: m.message_id });
+  const text = (m.text ?? m.caption ?? "").slice(0, 4000);
+  const at = m.forward_origin?.date ? new Date(m.forward_origin.date * 1000) : undefined;
+  if (!text.trim()) return { id: messageId, result: "the message has no text; the order was left as it is" };
+
+  if (old.stockTaken && !old.stockReturned) {
+    const back = await changeStatus(old.id, "CANCELLED");
+    if (!back.ok) return { id: messageId, result: `could not put the stock back (${back.error}); the order was left as it is` };
+  }
+  await prisma.order.delete({ where: { id: old.id } });
+
+  const sender = m.forward_origin?.author_signature?.trim().slice(0, 80) || null;
+  const draft = draftFromMessage(text, "TELEGRAM", { chatId: chat, messageId, sender, postedAt: at });
+  const saved = await createDraft(draft);
+  await setReaction({ chatId: chat, messageId }, draft.issues.length ? REACTION.needsCheck : REACTION.received);
+  return { id: messageId, result: "added again as a new draft", was: `#${old.number} ${old.status}`, number: saved.number, copyRemoved: gone.ok };
+}

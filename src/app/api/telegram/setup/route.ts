@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
-import { backfill, call } from "@/lib/orders/backfill";
+import { backfill, call, readd } from "@/lib/orders/backfill";
 import { parseDay } from "@/lib/orders/days";
 import { REACTION, secretMatches } from "@/lib/orders/telegram";
 
@@ -90,6 +90,17 @@ export async function POST(req: Request) {
     const result = await backfill(token, chatId, day, input);
     if (!result.dryRun) revalidatePath("/orders");
     return NextResponse.json(result);
+  }
+
+  // { ids: [message ids] } remove each message's order and bring it in again as a draft
+  if (action === "readd") {
+    if (!chatId || !/^-?\d+$/.test(chatId)) return NextResponse.json({ error: "TELEGRAM_CHAT_ID is not set." }, { status: 503 });
+    const ids = (Array.isArray(input.ids) ? input.ids.map(Number) : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 10);
+    const rows = [];
+    for (const id of ids) rows.push(await readd(token, chatId, id));
+    revalidatePath("/orders");
+    revalidatePath("/");
+    return NextResponse.json({ rows });
   }
 
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
