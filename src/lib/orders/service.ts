@@ -22,7 +22,8 @@ export type DraftInput = {
   price: number | null;
   type: OrderType;
   issues: string[];
-  telegram?: { chatId: bigint; messageId: number; sender?: string | null };
+  /** postedAt: when an old message was first posted, so it lands on its own day. */
+  telegram?: { chatId: bigint; messageId: number; sender?: string | null; postedAt?: Date };
 };
 
 const clip = (s: string | null | undefined, max: number) => (s ?? "").trim().slice(0, max);
@@ -63,7 +64,17 @@ export async function createDraft(d: DraftInput): Promise<{ id: string; number: 
     // Insert-if-absent in one statement: the unique index on (chat, message)
     // decides the winner when Telegram delivers the same message twice at once.
     const inserted = await prisma.order.createMany({
-      data: [{ ...draftData(d), ...key, sender: d.telegram.sender ?? null, status: "DRAFT", source: "TELEGRAM", customerName: "A" }],
+      data: [
+        {
+          ...draftData(d),
+          ...key,
+          sender: d.telegram.sender ?? null,
+          ...(d.telegram.postedAt ? { createdAt: d.telegram.postedAt } : {}),
+          status: "DRAFT",
+          source: "TELEGRAM",
+          customerName: "A",
+        },
+      ],
       skipDuplicates: true,
     });
     const order = await prisma.order.findUniqueOrThrow({

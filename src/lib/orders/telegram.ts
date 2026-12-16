@@ -86,6 +86,8 @@ type TgMessage = {
   author_signature?: unknown;
   /** Group messages: the person who wrote it. */
   from?: { first_name?: unknown; last_name?: unknown; is_bot?: unknown };
+  /** Set on a forwarded message: where it first appeared. */
+  forward_origin?: { chat?: { id?: unknown } };
 };
 
 export type IncomingMessage = { chatId: bigint; messageId: number; text: string; edited: boolean; sender: string | null };
@@ -104,6 +106,9 @@ export function readUpdate(update: unknown): IncomingMessage | null {
   if (typeof id !== "number" || !Number.isInteger(id)) return null;
   if (typeof chat !== "number" || !Number.isSafeInteger(chat)) return null;
   if (!text.trim()) return null;
+  // A message of this chat forwarded into itself is a copy of one we already
+  // have (the backfill makes such copies for a moment to read old messages).
+  if (m.forward_origin?.chat?.id === chat) return null;
   const name =
     typeof m.author_signature === "string"
       ? m.author_signature

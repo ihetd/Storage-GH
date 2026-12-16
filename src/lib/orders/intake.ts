@@ -11,7 +11,7 @@ export { PROVINCES };
 export function draftFromMessage(
   raw: string,
   source: "TELEGRAM" | "MANUAL",
-  telegram?: { chatId: bigint; messageId: number; sender?: string | null },
+  telegram?: { chatId: bigint; messageId: number; sender?: string | null; postedAt?: Date },
 ): DraftInput {
   const p = parseOrderMessage(raw);
   return {
