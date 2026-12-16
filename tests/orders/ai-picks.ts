@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { draftFromMessage } from "@/lib/orders/intake";
 import { createDraft } from "@/lib/orders/service";
-import { fillAiPicks, readProducts, stockList, toPicks, withoutPhones, type AiPick, type StockProduct } from "@/lib/orders/ai-picks";
+import { fillAiPicks, firstThenSecond, readProducts, spent, stockList, toPicks, withoutPhones, type AiPick, type StockProduct } from "@/lib/orders/ai-picks";
 
 let failed = 0;
 const check = (ok: boolean, what: string) => {
@@ -44,6 +44,15 @@ async function main() {
   let sent = "";
   await readProducts("طلب 07838028775", stock, async (_s, m) => ((sent = m), null));
   check(sent === "طلب [phone]", "the message goes out without the phone");
+
+  const one = { items: [{ asked: "a", product: 1, size: null, qty: 1 }] };
+  const broke = async () => { throw spent(); };
+  let second = 0;
+  const other = async () => ((second += 1), one);
+  check((await firstThenSecond(broke, other, "", "")) === one && second === 1, "when the first account is out of credit the second one answers");
+  check((await firstThenSecond(broke, null, "", "")) === null, "out of credit with no second account gives nothing");
+  check((await firstThenSecond(async () => null, other, "", "")) === null && second === 1, "an ordinary failure does not spend on the second account");
+  check((await firstThenSecond(async () => one, other, "", "")) === one && second === 1, "while the first account works the second is never used");
 
   await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
   const text = "بجامه بوابه احمر L\n07838028775\nبغداد كرادة\nالحساب الكلي 35,000";

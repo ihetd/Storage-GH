@@ -84,6 +84,7 @@ export async function POST(req: Request) {
       refusedEmoji: missingReactions(chat?.ok ? chat.result : null),
       // Whether new drafts get their products pre-picked by the AI, and through which account.
       ai: aiProvider() ?? "off: set OPENROUTER_API_KEY (or ANTHROPIC_API_KEY)",
+      aiSecondAccount: aiProvider() === "openrouter" && !!process.env.ANTHROPIC_API_KEY?.trim(),
       chat: chat ? (chat.ok ? ((chat.result as TgChat).title ?? (chat.result as TgChat).type ?? "found") : `not reachable: ${chat.description}`) : "TELEGRAM_CHAT_ID is not set",
     });
   }
