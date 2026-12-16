@@ -1,5 +1,6 @@
 "use server";
 
+import { prisma } from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireRole } from "@/lib/rbac";
@@ -117,6 +118,14 @@ export async function sendOrderAgain(orderId: string): Promise<ActionResult> {
   const user = await requireRole([...STAFF]);
   const res = await sendToDeliveryAgain(orderId, { id: user.id, name: user.name || user.username });
   if (!res.ok) return { error: res.error };
+  refresh();
+  return {};
+}
+
+/** A person looked at an order the AI confirmed and found it right. */
+export async function ackAiConfirm(orderId: string): Promise<ActionResult> {
+  await requireRole([...STAFF]);
+  await prisma.order.updateMany({ where: { id: orderId }, data: { aiConfirmed: false } });
   refresh();
   return {};
 }

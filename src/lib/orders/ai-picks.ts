@@ -3,6 +3,8 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { confirmDraft } from "./service";
+import { REACTION, setReaction } from "./telegram";
 
 // --- the AI reads a draft's products --------------------------------------------
 //
@@ -209,9 +211,53 @@ export async function readProducts(message: string, catalog: StockProduct[], ask
   return toPicks(answer, byNumber);
 }
 
+// --- the AI confirms what it is sure of ----------------------------------------
+//
+// The owner's rule (2026-12-16): the AI does the order, and a person fixes it
+// afterwards if it is wrong. So when a reading is complete the order is
+// confirmed straight away, through the very same path a person's Confirm
+// button takes: same checks, same stock movement, same commission. The order
+// is marked so the page shows it as "Confirmed by AI" until someone looks.
+//
+// It holds back, leaving an ordinary draft for a person, when anything is
+// open: a product or size it could not match, a warning from the message
+// reader (price, phone, province), or another live order from the same phone
+// in the last days, which is usually the same order posted twice.
+
+const TWIN_DAYS = 3;
+
+/** AI_AUTO_CONFIRM=off keeps the AI to suggestions only. */
+export const autoConfirmOn = () => process.env.AI_AUTO_CONFIRM?.trim().toLowerCase() !== "off";
+
+/** Confirm one draft from its saved reading. Returns the order number, or why it was left. */
+export async function autoConfirm(orderId: string): Promise<{ ok: true; number: number } | { ok: false; why: string }> {
+  const o = await prisma.order.findUnique({ where: { id: orderId } });
+  if (!o || o.status !== "DRAFT") return { ok: false, why: "not waiting" };
+  const picks = Array.isArray(o.aiPicks) ? (o.aiPicks as AiPick[]) : [];
+  if (picks.length === 0 || picks.some((p) => !p.productId || !p.variantId)) return { ok: false, why: "a product or size is open" };
+  if (o.issues.length > 0) return { ok: false, why: "the message has a warning" };
+  const twin = await prisma.order.count({
+    where: { id: { not: o.id }, phone: o.phone, status: { notIn: ["CANCELLED", "RETURNED"] }, createdAt: { gte: new Date(Date.now() - TWIN_DAYS * 86_400_000) } },
+  });
+  if (twin > 0) return { ok: false, why: "another order has the same phone" };
+  // Stock movements are recorded against a person; the AI's go under the shop's admin.
+  const admin = await prisma.user.findFirst({ where: { role: "ADMIN", active: true }, orderBy: { createdAt: "asc" }, select: { id: true } });
+  if (!admin) return { ok: false, why: "no admin account" };
+
+  const res = await confirmDraft(
+    o.id,
+    { phone: o.phone, phone2: o.phone2, governorate: o.governorate, area: o.area, address: o.address, note: o.note, type: o.type, price: o.total, items: picks.map((p) => ({ variantId: p.variantId!, qty: p.qty })) },
+    admin.id,
+  );
+  if (!res.ok) return { ok: false, why: res.error };
+  await prisma.order.update({ where: { id: o.id }, data: { aiConfirmed: true } });
+  await setReaction(res.telegram, REACTION.confirmed);
+  return { ok: true, number: res.number };
+}
+
 /**
- * Fill in the AI's reading for drafts that do not have one yet.
- * Never throws; returns how many drafts were filled.
+ * Fill in the AI's reading for drafts that do not have one yet, and confirm
+ * the ones it is sure of. Never throws; returns how many drafts were read.
  */
 export async function fillAiPicks(where: Prisma.OrderWhereInput = {}, limit = 5, ask: Ask = askAi): Promise<number> {
   if (ask === askAi && !aiEnabled()) return 0;
@@ -235,6 +281,10 @@ export async function fillAiPicks(where: Prisma.OrderWhereInput = {}, limit = 5,
       // Only while it is still waiting: a person may have confirmed it meanwhile.
       const res = await prisma.order.updateMany({ where: { id: d.id, status: "DRAFT" }, data: { aiPicks: picks } });
       filled += res.count;
+      if (res.count && autoConfirmOn()) {
+        const done = await autoConfirm(d.id).catch(() => ({ ok: false as const, why: "failed" }));
+        if (!done.ok) console.log("ai picks: left for a person:", done.why);
+      }
     }
     return filled;
   } catch (e) {

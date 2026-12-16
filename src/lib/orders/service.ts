@@ -428,7 +428,7 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
       });
       // An order from the store keeps its delivery fee inside the total.
       const fee = price >= order.deliveryFee ? order.deliveryFee : 0;
-      await tx.order.update({ where: { id: orderId }, data: { ...next, deliveryFee: fee, subtotal: price - fee } });
+      await tx.order.update({ where: { id: orderId }, data: { ...next, deliveryFee: fee, subtotal: price - fee, aiConfirmed: false } });
 
       if (itemsChanged) {
         await tx.orderItem.deleteMany({ where: { orderId, productVariantId: { not: null } } });
