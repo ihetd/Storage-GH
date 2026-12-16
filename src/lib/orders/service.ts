@@ -47,8 +47,7 @@ function draftData(d: DraftInput) {
     productText: clip(d.productText, 300) || null,
     // A draft with no readable price holds 0 and says so in `issues`; it
     // cannot be confirmed until a person types the price.
-    subtotal: d.price ?? 0,
-    deliveryFee: 0,
+    ...split(d.price ?? 0),
     total: d.price ?? 0,
     issues: d.issues,
     rawMessage: d.rawMessage.slice(0, 4000),
@@ -115,6 +114,15 @@ export type ConfirmInput = {
   items: { variantId: string; qty: number }[];
 };
 
+/** Delivery costs the shop the same for every order, wherever it goes. */
+export const ORDER_DELIVERY_FEE = 5000;
+
+/** The collected amount as products + delivery. A price below the fee is kept whole. */
+function split(price: number): { subtotal: number; deliveryFee: number } {
+  const deliveryFee = price >= ORDER_DELIVERY_FEE ? ORDER_DELIVERY_FEE : 0;
+  return { subtotal: price - deliveryFee, deliveryFee };
+}
+
 export type TelegramRef = { chatId: bigint; messageId: number } | null;
 
 export type ConfirmResult =
@@ -180,8 +188,7 @@ export async function confirmDraft(orderId: string, input: ConfirmInput, userId:
           area: clip(input.area, 120) || null,
           address,
           note: clip(input.note, 300) || null,
-          subtotal: price,
-          deliveryFee: 0,
+          ...split(price),
           total: price,
           issues: [],
           confirmedById: userId,
@@ -427,7 +434,7 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
         select: { id: true },
       });
       // An order from the store keeps its delivery fee inside the total.
-      const fee = price >= order.deliveryFee ? order.deliveryFee : 0;
+      const fee = split(price).deliveryFee;
       await tx.order.update({ where: { id: orderId }, data: { ...next, deliveryFee: fee, subtotal: price - fee, aiConfirmed: false } });
 
       if (itemsChanged) {
@@ -550,4 +557,74 @@ function telegramRefOf(o: { telegramChatId: bigint | null; telegramMessageId: nu
 export async function telegramRefOfOrder(orderId: string): Promise<TelegramRef> {
   const o = await prisma.order.findUnique({ where: { id: orderId }, select: { telegramChatId: true, telegramMessageId: true } });
   return o ? telegramRefOf(o) : null;
+}
+
+// --- part of an order comes back -------------------------------------------------
+//
+// A customer keeps some pieces and sends the rest back. Those pieces go back
+// on the shelf and off the order; the order itself stays open with what was
+// kept. What came back is written in the order's history. When everything
+// comes back, that is the ordinary "Returned" status, not this.
+
+export const PART_RETURN = "Returned to stock";
+export const PART_RETURN_PRICE = "Collected after the return";
+
+export type PartReturnResult = { ok: true } | { ok: false; error: string };
+
+export async function returnPart(
+  orderId: string,
+  lines: { itemId: string; qty: number }[],
+  newTotal: number | null,
+  user: { id: string; name: string },
+): Promise<PartReturnResult> {
+  const wanted = new Map<string, number>();
+  for (const l of lines) if (Number.isInteger(l.qty) && l.qty > 0) wanted.set(l.itemId, (wanted.get(l.itemId) ?? 0) + l.qty);
+  if (wanted.size === 0) return { ok: false, error: "Enter how many pieces came back." };
+  if (newTotal !== null && (!Number.isInteger(newTotal) || newTotal < 0 || newTotal > 100_000_000)) return { ok: false, error: "The amount is not a valid price." };
+
+  try {
+    return await orderTransaction(async (tx): Promise<PartReturnResult> => {
+      await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+      const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: true } });
+      if (!order) return { ok: false, error: "Order not found." };
+      if (!order.stockTaken || order.stockReturned || CLOSED.includes(order.status) || order.status === "DRAFT" || order.status === "NEW") {
+        return { ok: false, error: "Only a confirmed order can have pieces returned." };
+      }
+      const byId = new Map(order.items.map((i) => [i.id, i]));
+      let back = 0;
+      for (const [itemId, qty] of wanted) {
+        const item = byId.get(itemId);
+        if (!item) return { ok: false, error: "The order changed while you were looking at it. Reload and try again." };
+        if (qty > item.qty) return { ok: false, error: `Only ${item.qty} of "${item.title}" are on this order.` };
+        back += qty;
+      }
+      const pieces = order.items.reduce((a, i) => a + i.qty, 0);
+      if (back >= pieces) return { ok: false, error: 'Everything is coming back. Set the order to "Returned" instead.' };
+
+      // One event per partial return, so two returns of the same size are both recorded.
+      const ref = `order-part-return:${orderId}:${Date.now()}`;
+      await returnStock(tx, orderId, [...wanted].flatMap(([itemId, qty]) => {
+        const v = byId.get(itemId)!.productVariantId;
+        return v ? [{ productVariantId: v, qty }] : [];
+      }), ref);
+
+      const changes: OrderChangeLine[] = [];
+      for (const [itemId, qty] of wanted) {
+        const item = byId.get(itemId)!;
+        const name = `${item.title} · ${item.size}`;
+        changes.push({ field: PART_RETURN, from: `${name} × ${item.qty}`, to: item.qty - qty > 0 ? `${name} × ${item.qty - qty}` : "none kept" });
+        if (item.qty - qty > 0) await tx.orderItem.update({ where: { id: itemId }, data: { qty: item.qty - qty } });
+        else await tx.orderItem.delete({ where: { id: itemId } });
+      }
+      if (newTotal !== null && newTotal !== order.total) {
+        changes.push({ field: PART_RETURN_PRICE, from: String(order.total), to: String(newTotal) });
+        await tx.order.update({ where: { id: orderId }, data: { total: newTotal, ...split(newTotal) } });
+      }
+      await tx.orderChange.create({ data: { orderId, userId: user.id, userName: user.name, changes } });
+      return { ok: true };
+    });
+  } catch (e) {
+    if (e instanceof BusyError) return { ok: false, error: "Someone else is changing this order. Try again in a moment." };
+    throw e;
+  }
 }

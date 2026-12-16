@@ -17,6 +17,7 @@ import {
   sendToDeliveryAgain,
   type ConfirmInput,
   type StaffStatus,
+  returnPart,
 } from "@/lib/orders/service";
 import { REACTION, setReaction } from "@/lib/orders/telegram";
 import type { ActionResult, FormState } from "./types";
@@ -120,6 +121,26 @@ export async function sendOrderAgain(orderId: string): Promise<ActionResult> {
   if (!res.ok) return { error: res.error };
   refresh();
   return {};
+}
+
+/** Some pieces of a confirmed order came back: put them on the shelf, keep the rest on the order. */
+export async function returnPartOfOrder(formData: FormData): Promise<FormState> {
+  const user = await requireRole([...STAFF]);
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "Missing order." };
+  const lines: { itemId: string; qty: number }[] = [];
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("back:")) continue;
+    const qty = Number(value);
+    if (Number.isInteger(qty) && qty > 0) lines.push({ itemId: key.slice(5), qty });
+  }
+  const typed = String(formData.get("newTotal") ?? "").trim();
+  const newTotal = typed ? parsePrice(typed) : null;
+  if (typed && newTotal === null) return { error: "The amount is not a valid price." };
+  const res = await returnPart(id, lines, newTotal, { id: user.id, name: user.name || user.username });
+  if (!res.ok) return { error: res.error };
+  refresh();
+  return { ok: true };
 }
 
 /** A person looked at an order the AI confirmed and found it right. */
