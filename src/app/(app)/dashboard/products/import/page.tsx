@@ -11,7 +11,6 @@ export default async function ImportPage() {
     <div>
       <PageHeader
         title="Import from a spreadsheet"
-        description="Add or update many products at once instead of one at a time."
       />
       <ImportForm />
     </div>

@@ -40,7 +40,7 @@ export function OrderStatus({ id, status, locked }: { id: string; status: string
             if (res.error) setError(res.error);
           });
         }}
-        className={`${inputClass} sm:w-56`}
+        className={`${inputClass} font-medium sm:w-56`}
       >
         {Object.entries(LABELS).map(([value, text]) => (
           <option key={value} value={value} disabled={locked && value !== "CANCELLED" && value !== "RETURNED"}>

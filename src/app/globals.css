@@ -81,3 +81,25 @@ body {
     font-size: 16px;
   }
 }
+
+/* One dropdown arrow everywhere. The browser's own arrow sits tight against
+   the edge and looks different on every device; this one has room around it
+   and the chosen word sits centred like the text in any other field. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23f2e9dc' stroke-opacity='.7' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7.5 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 1rem;
+  padding-inline-end: 2.25rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+select:dir(rtl) {
+  background-position: left 0.7rem center;
+}
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

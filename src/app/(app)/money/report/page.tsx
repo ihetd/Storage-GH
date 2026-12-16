@@ -72,7 +72,7 @@ export default async function MoneyReportPage() {
       <Link href="/money" className="inline-flex min-h-10 items-center text-sm text-cream/70 hover:text-cream">
         ← Money
       </Link>
-      <PageHeader title="Monthly report" description="Money in, out and profit for each month. Amounts in د.ع." />
+      <PageHeader title="Monthly report" />
 
       {rows.length === 0 ? (
         <EmptyState>No money recorded yet.</EmptyState>

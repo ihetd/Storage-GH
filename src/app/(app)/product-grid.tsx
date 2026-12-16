@@ -473,16 +473,16 @@ export function ProductGrid({
                       )}
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="w-16 shrink-0 text-center">
                     <div
                       className={clsx(
-                        "text-sm font-semibold tabular-nums",
+                        "text-lg font-semibold leading-tight tabular-nums",
                         total === 0 ? "text-danger" : "text-gold",
                       )}
                     >
                       {total}
                     </div>
-                    <div className="text-[11px] uppercase tracking-wide text-cream/60">
+                    <div className="text-[10px] uppercase tracking-wide text-cream/60">
                       in stock
                     </div>
                     {sizeQty !== null ? (
@@ -518,14 +518,19 @@ export function ProductGrid({
                               highlighted && "ring-1 ring-inset ring-gold/40",
                             )}
                           >
-                            <span
-                              className={clsx(
-                                "w-16 shrink-0 text-sm font-medium",
-                                highlighted ? "text-gold" : "text-cream/85",
-                              )}
-                            >
-                              {v.label}
-                            </span>
+                            {/* Size and its flag on the left, the count on the right, so
+                                every count sits in one straight column. */}
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
+                              <span
+                                className={clsx(
+                                  "text-sm font-medium",
+                                  highlighted ? "text-gold" : "text-cream/85",
+                                )}
+                              >
+                                {v.label}
+                              </span>
+                              <StockFlag qty={qty} />
+                            </div>
 
                             {canAdjust ? (
                               <div className="flex items-center gap-2">
@@ -574,7 +579,6 @@ export function ProductGrid({
                               </span>
                             )}
 
-                            <StockFlag qty={qty} />
 
                             {st?.error ? (
                               <span className="text-xs text-danger">

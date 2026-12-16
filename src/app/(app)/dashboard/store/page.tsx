@@ -30,7 +30,7 @@ export default async function StorePage() {
     <div>
       <PageHeader
         title="Store"
-        description={`What customers see on gymhood.cc. ${live} of ${products.length} products are on sale. A product shows only when it has a price and Show is ticked.`}
+        description={`${live} of ${products.length} on sale`}
       />
       {products.length === 0 ? (
         <EmptyState>No products yet.</EmptyState>

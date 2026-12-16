@@ -82,17 +82,22 @@ export function stockList(catalog: StockProduct[]): { text: string; byNumber: Ma
 
 /** Phone numbers have no part in choosing a product, so they are not sent. */
 export function withoutPhones(message: string): string {
-  return message.replace(/[\d٠-٩]{9,}/g, "[phone]");
+  // Nine digits or more, also when written in groups ("0770 123 4567", "0770-123-4567").
+  return message.replace(/\+?[\d٠-٩](?:[ \t.\-]?[\d٠-٩]){8,}/g, "[phone]");
 }
 
 /** Turn Claude's answer into picks, trusting nothing that is not in the stock list. */
 export function toPicks(answer: Answer, byNumber: Map<number, StockProduct>): AiPick[] {
-  return answer.items.slice(0, 20).map((item) => {
-    const product = item.product === null ? undefined : byNumber.get(item.product);
-    const size = item.size?.trim() ? SIZE(item.size) : null;
+  // The answer comes from outside, so nothing in it is trusted to be the
+  // right type: anything odd becomes "not picked", never an error.
+  const items = Array.isArray(answer?.items) ? answer.items : [];
+  return items.slice(0, 20).flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const product = typeof item.product === "number" ? byNumber.get(item.product) : undefined;
+    const size = typeof item.size === "string" && item.size.trim() ? SIZE(item.size).slice(0, 12) : null;
     const variant = product && size ? product.variants.find((v) => SIZE(v.label) === size && v.quantity > 0) : undefined;
     const qty = Number.isInteger(item.qty) && item.qty > 0 && item.qty <= 50 ? item.qty : 1;
-    return { asked: item.asked.trim().slice(0, 120), productId: product?.id ?? null, variantId: variant?.id ?? null, size, qty };
+    return { asked: (typeof item.asked === "string" ? item.asked : "").trim().slice(0, 120), productId: product?.id ?? null, variantId: variant?.id ?? null, size, qty };
   });
 }
 

@@ -18,7 +18,6 @@ export default async function EmployeesPage() {
     <div>
       <PageHeader
         title="Employees"
-        description="Named accounts and their roles. ADMIN manages everything; EDITOR can adjust stock; VIEWER is read-only."
       />
 
       <Card className="mb-6">

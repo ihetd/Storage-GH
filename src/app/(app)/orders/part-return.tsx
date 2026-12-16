@@ -24,7 +24,7 @@ export function PartReturn({ id, items, total }: { id: string; items: Item[]; to
     <form action={run} className="mt-3 space-y-3 rounded-lg border border-edge bg-ink/40 p-3">
       <input type="hidden" name="id" value={id} />
       <p className="text-sm text-cream">
-        <strong>Which pieces came back?</strong> They return to stock. The rest stays on the order.
+        <strong>Which pieces came back?</strong>
       </p>
       <ul className="space-y-2">
         {items.map((i) => (
@@ -38,7 +38,7 @@ export function PartReturn({ id, items, total }: { id: string; items: Item[]; to
       </ul>
       <div>
         <label htmlFor={`nt-${id}`} className="mb-1 block text-xs font-medium text-cream/60">
-          Amount collected for what was kept (IQD). Leave empty to keep {total.toLocaleString("en-US")}.
+          New amount (IQD), empty keeps {total.toLocaleString("en-US")}
         </label>
         <input id={`nt-${id}`} name="newTotal" inputMode="numeric" autoComplete="off" className={`${inputClass} sm:w-56`} />
       </div>

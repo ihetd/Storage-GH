@@ -17,7 +17,6 @@ export default async function CategoriesPage() {
     <div>
       <PageHeader
         title="Categories"
-        description="Used to group and sort products on the main stock screen."
       />
 
       <Card className="mb-6">
