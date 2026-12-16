@@ -43,13 +43,18 @@ export default async function HomePage() {
     }))
     .filter((p) => canSeeEverything || p.variants.length > 0);
 
+  // A category with nothing on the shelf (all sold out, or everything in it
+  // archived) is left off the screen. It returns by itself when stock is added.
+  const stocked = new Set(visible.filter((p) => p.variants.some((v) => v.quantity > 0)).map((p) => p.category.id));
+  const shownCategories = categories.filter((c) => stocked.has(c.id));
+
   return (
     <ProductGrid
       canAdjust={canAdjustStock(user.role)}
       // Staff see only what is on the shelf. The admin sees everything,
       // including the empties, and can filter down to just those.
       isAdmin={canAccessDashboard(user.role)}
-      categories={categories}
+      categories={shownCategories}
       products={visible.map((p) => ({
         id: p.id,
         name: p.name,
