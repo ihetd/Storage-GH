@@ -57,6 +57,7 @@ export function ExportButton({
 
   return (
     <div className="flex flex-col items-end gap-1">
+      <div className="flex flex-row-reverse flex-wrap items-center gap-x-3 gap-y-1">
       <div className="flex items-center gap-2">
         {companies.length > 1 ? (
           <>
@@ -81,6 +82,7 @@ export function ExportButton({
           Last file ({last.count})
         </button>
       ) : null}
+      </div>
       <p aria-live="polite" className="text-xs text-olive empty:hidden">
         {note}
       </p>

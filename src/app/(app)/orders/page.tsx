@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
-import { dayRange, dayShort, dayTitle, parseDay, shiftDay, shopDay } from "@/lib/orders/days";
+import { dayCompact, dayRange, dayShort, dayTitle, parseDay, shiftDay, shopDay } from "@/lib/orders/days";
 import { DELIVERY_FORMATS } from "@/lib/orders/export";
 import { PROVINCES } from "@/lib/orders/intake";
 import { PART_RETURN, PART_RETURN_PRICE, TELEGRAM_EDIT, TELEGRAM_EDIT_CHECKED, type OrderChangeLine } from "@/lib/orders/service";
@@ -157,7 +157,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           ←
         </Link>
         <div className="min-w-0 text-center">
-          <DayJump day={day} today={today} show={show} title={dayTitle(day)} />
+          <DayJump day={day} today={today} show={show} title={dayTitle(day)} short={dayCompact(day)} />
           {day === today ? (
             <p className="text-xs text-cream/60">Today</p>
           ) : (

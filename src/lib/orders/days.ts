@@ -32,6 +32,11 @@ export function dayTitle(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
+/** "Tue 15 Dec", for narrow screens */
+export function dayCompact(day: string): string {
+  return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+}
+
 /** "15 Dec" */
 export function dayShort(day: string): string {
   return new Date(`${day}T12:00:00Z`).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" });

@@ -5,13 +5,14 @@ import { useRouter } from "next/navigation";
 
 // The day's title doubles as the date picker: tapping it opens the calendar
 // and choosing a date goes straight there, so no separate field or Go button.
-export function DayJump({ day, today, show, title }: { day: string; today: string; show: string; title: string }) {
+export function DayJump({ day, today, show, title, short }: { day: string; today: string; show: string; title: string; short: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
 
   return (
     <span className="relative inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-base font-bold text-cream hover:bg-raised">
-      {title}
+      <span className="sm:hidden">{short}</span>
+      <span className="hidden sm:inline">{title}</span>
       <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 text-cream/60" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         <path d="m5 7.5 5 5 5-5" />
       </svg>
