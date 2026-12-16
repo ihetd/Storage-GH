@@ -62,41 +62,6 @@ export function closestProducts<T extends Named>(text: string | null | undefined
     .map(([p]) => p);
 }
 
-// --- telling the colours apart -----------------------------------------------------
-//
-// Most stock names differ only in their colour word, and in a long list the
-// words blur together. A coloured mark in front of the name makes the
-// difference visible at a glance (it also shows inside a native dropdown).
-
-const COLOURS: [RegExp, string][] = [
-  [/احمر|حمراء|حمره/g, "🔴"],
-  [/بنفسجي/g, "🟣"],
-  [/ابيض|بيضاء|بيضه/g, "⚪"],
-  [/اسود|سوداء|سوده/g, "⚫"],
-  [/ازرق/g, "🔵"],
-  [/اخضر/g, "🟢"],
-  [/برتقالي/g, "🟠"],
-  [/ذهبي|اصفر/g, "🟡"],
-  [/رصاصي|رمادي/g, "🔘"],
-  [/وردي/g, "🌸"],
-  [/ناري/g, "🔥"],
-];
-
-/** The colour marks for a name, in the order its colour words appear ("" when it names none). */
-export function colourMarks(name: string | null | undefined): string {
-  if (!name) return "";
-  const text = plain(name);
-  const found: [number, string][] = [];
-  for (const [re, mark] of COLOURS) for (const m of text.matchAll(re)) found.push([m.index, mark]);
-  return [...new Set(found.sort((a, b) => a[0] - b[0]).map((f) => f[1]))].join("");
-}
-
-/** "🔴 name", or just the name when it has no colour word. */
-export function withColour(name: string): string {
-  const marks = colourMarks(name);
-  return marks ? `${marks} ${name}` : name;
-}
-
 // --- one row per product in the message --------------------------------------------
 
 export type AskedLine = { asked: string; size: string | null };

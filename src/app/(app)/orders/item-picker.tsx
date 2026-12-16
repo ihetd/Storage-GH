@@ -1,7 +1,7 @@
 "use client";
 
 import { btnSecondary, inputClass } from "@/components/ui";
-import { closestProducts, colourMarks, sameSize, withColour } from "@/lib/orders/suggest";
+import { closestProducts, sameSize } from "@/lib/orders/suggest";
 import { useCatalog, type CatalogProduct } from "./catalog";
 
 export type Line = {
@@ -31,7 +31,11 @@ export function ItemPicker({
   onChange: (lines: Line[]) => void;
   held?: Record<string, number>;
 }) {
-  const { catalog } = useCatalog();
+  const { catalog: everything } = useCatalog();
+  // Only what can actually be sent: a product with nothing on the shelf is left
+  // out of the list and the suggestions (it returns by itself when restocked).
+  // Pieces this order already holds count as on the shelf for it.
+  const catalog = everything.filter((p) => p.variants.some((v) => v.quantity + (held[v.id] ?? 0) > 0));
   const update = (key: number, patch: Partial<Line>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
   // Choosing a product also sets the size the message asked for, when that size is on the shelf.
   const choose = (l: Line, product: CatalogProduct | undefined) => {
@@ -55,7 +59,7 @@ export function ItemPicker({
                   <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-raised px-1 text-[11px] font-semibold text-gold">{n + 1}</span>
                   <span className="text-xs text-olive">Message says: </span>
                   <bdi dir="auto" className="font-semibold">
-                    {colourMarks(l.asked)} {l.asked}
+                    {l.asked}
                   </bdi>
                   {l.size ? <span className="ml-2 rounded bg-raised px-1.5 py-0.5 text-xs font-semibold text-gold">{l.size.toUpperCase()}</span> : null}
                 </p>
@@ -70,12 +74,12 @@ export function ItemPicker({
                         onClick={() => choose(l, p)}
                         className="min-h-9 rounded-full border border-edge px-3 py-1 text-xs text-cream hover:border-gold aria-pressed:border-gold aria-pressed:bg-raised aria-pressed:text-gold"
                       >
-                        {withColour(p.name)}
+                        {p.name}
                       </button>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-warn-soft">No stock name looks like this. Pick it from the list.</p>
+                  <p className="text-xs text-warn-soft">Nothing in stock looks like this. Pick it from the list, or it is out of stock.</p>
                 )}
               </div>
             ) : null}
@@ -89,7 +93,7 @@ export function ItemPicker({
               <option value="">Pick a product</option>
               {catalog.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {withColour(p.name)}
+                  {p.name}
                 </option>
               ))}
             </select>
