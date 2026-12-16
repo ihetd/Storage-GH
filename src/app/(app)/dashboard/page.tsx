@@ -2,6 +2,9 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
 import { Card, PageHeader } from "@/components/ui";
+import { dayRange, shopDay } from "@/lib/orders/days";
+import { monthlyProfit } from "@/lib/profit";
+import { formatIQD } from "@/lib/money";
 
 export const metadata = { title: "Dashboard" };
 
@@ -36,14 +39,17 @@ function actorOf(a: {
 }
 
 export default async function DashboardOverview() {
-  await requireRole(["ADMIN"]);
+  const user = await requireRole(["ADMIN"]);
+  const today = shopDay();
+  const { from, to } = dayRange(today);
 
-  const [products, categories, templates, employees, recent, lowStock] =
+  const [ordersToday, waiting, units, profit, recent, lowStock] =
     await Promise.all([
-      prisma.product.count({ where: { scheduled: false, archived: false } }),
-      prisma.category.count(),
-      prisma.variantTemplate.count(),
-      prisma.user.count(),
+      prisma.order.count({ where: { createdAt: { gte: from, lt: to }, status: { in: ["CONFIRMED", "SHIPPED", "DELIVERED"] } } }),
+      prisma.order.count({ where: { status: { in: ["DRAFT", "NEW"] } } }),
+      prisma.productVariant.aggregate({ _sum: { quantity: true }, where: { product: { scheduled: false, archived: false } } }),
+      // Profit is money: only for the accounts that may open the Money section.
+      user.moneyAccess ? monthlyProfit() : Promise.resolve(null),
       prisma.stockAdjustment.findMany({
         take: 8,
         orderBy: { createdAt: "desc" },
@@ -69,15 +75,12 @@ export default async function DashboardOverview() {
       }),
     ]);
 
-  const cards = [
-    { href: "/dashboard/products", label: "Products", value: products },
-    { href: "/dashboard/categories", label: "Categories", value: categories },
-    {
-      href: "/dashboard/variant-templates",
-      label: "Variant templates",
-      value: templates,
-    },
-    { href: "/dashboard/employees", label: "Employees", value: employees },
+  const month = profit?.find((m) => m.month === today.slice(0, 7));
+  const cards: { href: string; label: string; value: string; alert?: boolean }[] = [
+    { href: "/orders", label: "Orders today", value: String(ordersToday) },
+    { href: "/orders", label: "Waiting to confirm", value: String(waiting), alert: waiting > 0 },
+    { href: "/", label: "Pieces in stock", value: formatIQD(units._sum.quantity ?? 0) },
+    ...(profit ? [{ href: "/money/profit", label: "Net profit this month", value: formatIQD(month?.net ?? 0) }] : []),
   ];
 
   return (
@@ -85,11 +88,11 @@ export default async function DashboardOverview() {
       <PageHeader
         title="Dashboard"
       />
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${cards.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
         {cards.map((c) => (
-          <Link key={c.href} href={c.href} className="block">
-            <Card className="transition hover:border-gold/40">
-              <div className="text-4xl font-light text-gold tabular-nums">
+          <Link key={c.label} href={c.href} className={`block ${cards.length === 3 && c === cards[2] ? "col-span-2 sm:col-span-1" : ""}`}>
+            <Card className="h-full transition hover:border-gold/40">
+              <div className={`text-3xl font-light tabular-nums sm:text-4xl ${c.alert ? "text-warn" : "text-gold"}`}>
                 {c.value}
               </div>
               <div className="mt-1 text-sm text-cream/55">{c.label}</div>
