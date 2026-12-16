@@ -482,7 +482,7 @@ export function ProductGrid({
                     >
                       {total}
                     </div>
-                    <div className="text-[10px] uppercase tracking-wide text-cream/60">
+                    <div className="text-[11px] uppercase tracking-wide text-cream/60">
                       in stock
                     </div>
                     {sizeQty !== null ? (

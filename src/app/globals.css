@@ -103,3 +103,43 @@ select:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
+
+/* Phone feel. The browser's grey flash on tap is replaced by our own press
+   state; controls answer the finger at once and their labels are not
+   selectable by a long press (text that is content still is). */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+a,
+button,
+summary,
+select,
+label,
+[role="button"] {
+  touch-action: manipulation;
+}
+button,
+summary,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:where(a, button, summary, [role="button"]) {
+  transition: opacity 120ms ease-out;
+}
+:where(a, button, summary, [role="button"]):active:not(:disabled) {
+  opacity: 0.65;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -176,8 +176,7 @@ export function ImageField({
             ) : null}
           </div>
           <p className="max-w-xs text-xs text-cream/65">
-            Optional. Crop & zoom before uploading. Works only once Cloudflare R2
-            is configured; products save fine without a picture.
+            Optional. You can crop and zoom before it uploads.
           </p>
           {status.kind === "uploading" ? (
             <p className="text-xs text-cream/65">Uploading…</p>
