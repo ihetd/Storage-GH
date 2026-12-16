@@ -166,7 +166,7 @@ export async function confirmDraft(orderId: string, input: ConfirmInput, userId:
     select: {
       id: true,
       label: true,
-      product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true } },
+      product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, costPrice: true } },
     },
   });
   if (variants.length !== lines.length) return { ok: false, error: "A picked product no longer exists. Pick again." };
@@ -207,6 +207,7 @@ export async function confirmDraft(orderId: string, input: ConfirmInput, userId:
             subtitle: v.product.shopSubtitle,
             size: v.label,
             price: v.product.price ?? 0,
+            cost: v.product.costPrice,
             qty: l.qty,
           };
         }),
@@ -335,7 +336,7 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
 
   const variants = await prisma.productVariant.findMany({
     where: { id: { in: lines.map((l) => l.productVariantId) } },
-    select: { id: true, label: true, product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, scheduled: true, archived: true } } },
+    select: { id: true, label: true, product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, costPrice: true, scheduled: true, archived: true } } },
   });
   if (variants.length !== lines.length) return { ok: false, error: "A picked product no longer exists. Pick again." };
   const byId = new Map(variants.map((v) => [v.id, v]));
@@ -386,6 +387,7 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
           subtitle: v.product.shopSubtitle,
           size: v.label,
           price: v.product.price ?? 0,
+          cost: v.product.costPrice,
           qty: l.qty,
         };
       });
