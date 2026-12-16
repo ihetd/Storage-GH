@@ -213,9 +213,8 @@ export async function readProducts(message: string, catalog: StockProduct[], ask
 
 // --- the AI confirms what it is sure of ----------------------------------------
 //
-// The owner's rule (2026-12-16): the AI does the order, and a person fixes it
-// afterwards if it is wrong. So when a reading is complete the order is
-// confirmed straight away, through the very same path a person's Confirm
+// Optional, and switched off (see autoConfirmOn). When it is on and a reading
+// is complete, the order is confirmed straight away, through the very same path a person's Confirm
 // button takes: same checks, same stock movement, same commission. The order
 // is marked so the page shows it as "Confirmed by AI" until someone looks.
 //
@@ -226,8 +225,12 @@ export async function readProducts(message: string, catalog: StockProduct[], ask
 
 const TWIN_DAYS = 3;
 
-/** AI_AUTO_CONFIRM=off keeps the AI to suggestions only. */
-export const autoConfirmOn = () => process.env.AI_AUTO_CONFIRM?.trim().toLowerCase() !== "off";
+/**
+ * Off unless AI_AUTO_CONFIRM=on. The owner keeps the Confirm button to himself
+ * (2026-12-16: "the confirming key is still from me"): the AI fills the order
+ * in, a person presses Confirm. The code below stays for the day he wants it.
+ */
+export const autoConfirmOn = () => process.env.AI_AUTO_CONFIRM?.trim().toLowerCase() === "on";
 
 /** Confirm one draft from its saved reading. Returns the order number, or why it was left. */
 export async function autoConfirm(orderId: string): Promise<{ ok: true; number: number } | { ok: false; why: string }> {
