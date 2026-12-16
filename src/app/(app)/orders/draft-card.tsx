@@ -7,6 +7,7 @@ import { ORDER_TYPES } from "@/lib/orders/rules";
 import { Card, btnDanger, btnPrimary, inputClass } from "@/components/ui";
 import { ItemPicker, emptyLine, pickedItems, type Line } from "./item-picker";
 import { askedLines } from "@/lib/orders/suggest";
+import type { AiPick } from "@/lib/orders/ai-picks";
 
 export type Draft = {
   id: string;
@@ -15,6 +16,8 @@ export type Draft = {
   sender?: string | null;
   rawMessage: string | null;
   productText: string | null;
+  /** What the AI read from the message, when it has. */
+  aiPicks?: AiPick[] | null;
   issues: string[];
   phone: string;
   phone2: string | null;
@@ -48,7 +51,12 @@ const small = "mb-1 block text-xs font-medium text-cream/60";
 // a person presses Confirm.
 export function DraftCard({ draft }: { draft: Draft }) {
   // One row for each product the message asked for, each with its own suggestions.
+  // When the AI has read the message, its product and size are already chosen.
+  const fromAi = !!draft.aiPicks?.length;
   const [lines, setLines] = useState<Line[]>(() => {
+    if (draft.aiPicks?.length) {
+      return draft.aiPicks.map((p, i) => ({ key: i, productId: p.productId ?? "", variantId: p.productId ? (p.variantId ?? "") : "", qty: p.qty, asked: p.asked, size: p.size }));
+    }
     const asked = askedLines(draft.productText, draft.note);
     return asked.length > 0 ? asked.map((a, i) => ({ ...emptyLine(i), asked: a.asked, size: a.size })) : [emptyLine(0)];
   });
@@ -119,6 +127,7 @@ export function DraftCard({ draft }: { draft: Draft }) {
           <fieldset className="space-y-2">
             <legend className={small}>
               Product and size from stock
+              {fromAi ? <span className="ml-2 rounded bg-raised px-1.5 py-0.5 text-[11px] font-semibold text-gold">Filled by AI · check each one</span> : null}
             </legend>
             <ItemPicker lines={lines} onChange={setLines} />
           </fieldset>

@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { fillAiPicks } from "@/lib/orders/ai-picks";
 import { revalidatePath } from "next/cache";
 import { draftFromMessage, looksLikeOrder } from "@/lib/orders/intake";
 import { createDraft, noteEditAfterConfirm, refreshDraftFromEdit } from "@/lib/orders/service";
@@ -11,6 +12,12 @@ import { REACTION, readUpdate, secretMatches, setReaction, telegramConfig } from
 //
 // Always answers 200 once the caller is proven to be Telegram: any other
 // answer makes Telegram resend the same message for hours.
+/** Let the AI pre-pick the products of this message's draft, then show it. */
+async function readWithAi(ref: { chatId: bigint; messageId: number }) {
+  const filled = await fillAiPicks({ telegramChatId: ref.chatId, telegramMessageId: ref.messageId }, 1);
+  if (filled) revalidatePath("/orders");
+}
+
 export async function POST(req: Request) {
   const cfg = telegramConfig();
   if (!cfg) return NextResponse.json({ error: "Telegram is not set up." }, { status: 503 });
@@ -36,6 +43,7 @@ export async function POST(req: Request) {
     if (msg.edited) {
       // An edit only matters while the order is still waiting for review.
       if (looksLikeOrder(draft) && (await refreshDraftFromEdit(draft))) {
+        after(() => readWithAi(ref));
         await setReaction(ref, draft.issues.length ? REACTION.needsCheck : REACTION.received);
         revalidatePath("/orders");
         return NextResponse.json({ ok: true });
@@ -54,6 +62,8 @@ export async function POST(req: Request) {
 
     const saved = await createDraft(draft);
     if (saved.created) {
+      // After answering Telegram, so a slow AI reply never delays the emoji.
+      after(() => readWithAi(ref));
       // The emoji is the proof, in the channel, that the message was taken.
       await setReaction(ref, draft.issues.length ? REACTION.needsCheck : REACTION.received);
       revalidatePath("/orders");

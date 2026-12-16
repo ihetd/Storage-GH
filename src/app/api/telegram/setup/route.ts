@@ -3,6 +3,9 @@ import { revalidatePath } from "next/cache";
 import { backfill, call, readd } from "@/lib/orders/backfill";
 import { parseDay } from "@/lib/orders/days";
 import { REACTION, secretMatches } from "@/lib/orders/telegram";
+import { aiEnabled, aiProvider, fillAiPicks } from "@/lib/orders/ai-picks";
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 
 // The backfill reads many messages in one call.
 export const maxDuration = 60;
@@ -79,8 +82,19 @@ export async function POST(req: Request) {
       lastErrorAt: info.last_error_date ? new Date(info.last_error_date * 1000).toISOString() : null,
       // A channel can limit reactions to a short list; an emoji outside it is refused.
       refusedEmoji: missingReactions(chat?.ok ? chat.result : null),
+      // Whether new drafts get their products pre-picked by the AI, and through which account.
+      ai: aiProvider() ?? "off: set OPENROUTER_API_KEY (or ANTHROPIC_API_KEY)",
       chat: chat ? (chat.ok ? ((chat.result as TgChat).title ?? (chat.result as TgChat).type ?? "found") : `not reachable: ${chat.description}`) : "TELEGRAM_CHAT_ID is not set",
     });
+  }
+
+  // Let the AI read the drafts that have no reading yet (a few per call).
+  if (action === "ai-fill") {
+    if (!aiEnabled()) return NextResponse.json({ error: "OPENROUTER_API_KEY is not set." }, { status: 503 });
+    const filled = await fillAiPicks({}, Math.min(Math.max(Number(input.limit) || 8, 1), 12));
+    const left = await prisma.order.count({ where: { status: "DRAFT", aiPicks: { equals: Prisma.DbNull }, rawMessage: { not: null } } });
+    if (filled) revalidatePath("/orders");
+    return NextResponse.json({ filled, left });
   }
 
   if (action === "backfill") {

@@ -9,6 +9,7 @@ import { TELEGRAM_EDIT, TELEGRAM_EDIT_CHECKED, type OrderChangeLine } from "@/li
 import { Card, EmptyState, PageHeader, btnSecondary, inputClass } from "@/components/ui";
 import { CatalogProvider } from "./catalog";
 import { DraftCard } from "./draft-card";
+import type { AiPick } from "@/lib/orders/ai-picks";
 import { SendAgain } from "./send-again";
 import { TelegramEdited } from "./telegram-edit";
 import { ExportButton } from "./export-button";
@@ -266,6 +267,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                       sender: o.sender,
                       rawMessage: o.rawMessage,
                       productText: o.productText,
+                      aiPicks: Array.isArray(o.aiPicks) ? (o.aiPicks as AiPick[]) : null,
                       issues: o.issues,
                       phone: o.phone,
                       phone2: o.phone2,

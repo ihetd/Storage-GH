@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { normalizeIraqiPhone } from "@/lib/shop-order";
 import { deliveryFormat } from "./export";
@@ -95,7 +96,8 @@ export async function refreshDraftFromEdit(d: DraftInput): Promise<boolean> {
   if (!d.telegram) return false;
   const res = await prisma.order.updateMany({
     where: { telegramChatId: d.telegram.chatId, telegramMessageId: d.telegram.messageId, status: "DRAFT" },
-    data: draftData(d),
+    // The message changed, so what the AI read from the old text is dropped.
+    data: { ...draftData(d), aiPicks: Prisma.DbNull },
   });
   return res.count === 1;
 }
