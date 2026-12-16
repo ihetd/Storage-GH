@@ -127,7 +127,7 @@ export default async function DashboardOverview() {
                       {a.delta > 0 ? `+${a.delta}` : a.delta}
                     </span>{" "}
                     <span className="text-cream/60">
-                      {a.productVariant.product.name} · {a.productVariant.label}
+                      <bdi>{a.productVariant.product.name}</bdi> · <bdi>{a.productVariant.label}</bdi>
                     </span>{" "}
                     <span className="text-cream/60">
                       → {a.resultingQty}
@@ -161,8 +161,8 @@ export default async function DashboardOverview() {
                     href={`/dashboard/products/${v.product.id}/edit`}
                     className="min-w-0 truncate py-2 text-cream/85 hover:text-gold sm:py-0"
                   >
-                    {v.product.name}{" "}
-                    <span className="text-cream/65">· {v.label}</span>
+                    <bdi>{v.product.name}</bdi>{" "}
+                    <span className="text-cream/65">· <bdi>{v.label}</bdi></span>
                   </Link>
                   <span
                     className={

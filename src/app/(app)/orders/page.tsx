@@ -407,11 +407,11 @@ function OrderCard({ o, dated = false }: { o: FullOrder; dated?: boolean }) {
             </a>
             {o.phone2 ? <> · {o.phone2}</> : null}
           </p>
-          <p className="mt-1 text-sm text-cream/85" dir="auto">
+          <p className="mt-1 text-left text-sm text-cream/85" dir="auto">
             {[...new Set([o.governorate, o.area, o.address].filter(Boolean))].join("، ")}
           </p>
           {o.note ? (
-            <p className="mt-1 text-sm text-warn-soft" dir="auto">
+            <p className="mt-1 text-left text-sm text-warn-soft" dir="auto">
               {o.note}
             </p>
           ) : null}
@@ -434,9 +434,9 @@ function OrderCard({ o, dated = false }: { o: FullOrder; dated?: boolean }) {
       </div>
       <ul className="mt-4 space-y-1 border-t border-edge pt-3 text-sm">
         {o.items.map((i) => (
-          <li key={i.id} dir="auto">
-            {i.title}
-            {i.subtitle ? ` · ${i.subtitle}` : ""} · {i.size} × {i.qty}
+          <li key={i.id}>
+            <bdi>{i.title}</bdi>
+            {i.subtitle ? <> · <bdi>{i.subtitle}</bdi></> : null} · <bdi>{i.size}</bdi> × {i.qty}
           </li>
         ))}
       </ul>
