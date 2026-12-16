@@ -1,5 +1,11 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
+import { backfill, call } from "@/lib/orders/backfill";
+import { parseDay } from "@/lib/orders/days";
 import { REACTION, secretMatches } from "@/lib/orders/telegram";
+
+// The backfill reads many messages in one call.
+export const maxDuration = 60;
 
 // POST /api/telegram/setup   { "action": "find-chat" | "connect" | "status" }
 //
@@ -14,26 +20,12 @@ import { REACTION, secretMatches } from "@/lib/orders/telegram";
 //              the orders channel (works only before the webhook is set)
 //   connect    tells Telegram to send the channel's messages to this site
 //   status     what Telegram currently has on file for the bot
+//   backfill   { day, to?, limit?, skip?, dryRun? } bring in the order messages of
+//              one day that were posted before the bot was listening
 
-const API = () => process.env.TELEGRAM_API_BASE?.trim() || "https://api.telegram.org";
 const HOOK_UPDATES = ["channel_post", "edited_channel_post", "message", "edited_message"];
 
 type TgChat = { id?: number; title?: string; username?: string; type?: string };
-
-async function call(token: string, method: string, body?: unknown): Promise<{ ok: boolean; result?: unknown; description?: string }> {
-  try {
-    const res = await fetch(`${API()}/bot${token}/${method}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body ?? {}),
-      signal: AbortSignal.timeout(10000),
-    });
-    const data = (await res.json()) as { ok?: boolean; result?: unknown; description?: string };
-    return { ok: data.ok === true, result: data.result, description: data.description };
-  } catch (e) {
-    return { ok: false, description: e instanceof Error ? e.name : "request failed" };
-  }
-}
 
 export async function POST(req: Request) {
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -42,8 +34,10 @@ export async function POST(req: Request) {
   if (!secretMatches(req.headers.get("x-setup-secret"), secret)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   let action = "";
+  let input: Record<string, unknown> = {};
   try {
-    action = String(((await req.json()) as { action?: unknown }).action ?? "");
+    input = (await req.json()) as Record<string, unknown>;
+    action = String(input.action ?? "");
   } catch {
     // falls through to "unknown action"
   }
@@ -87,6 +81,15 @@ export async function POST(req: Request) {
       refusedEmoji: missingReactions(chat?.ok ? chat.result : null),
       chat: chat ? (chat.ok ? ((chat.result as TgChat).title ?? (chat.result as TgChat).type ?? "found") : `not reachable: ${chat.description}`) : "TELEGRAM_CHAT_ID is not set",
     });
+  }
+
+  if (action === "backfill") {
+    if (!chatId || !/^-?\d+$/.test(chatId)) return NextResponse.json({ error: "TELEGRAM_CHAT_ID is not set." }, { status: 503 });
+    const day = parseDay(typeof input.day === "string" ? input.day : null);
+    if (!day) return NextResponse.json({ error: "Give the day as YYYY-MM-DD." }, { status: 400 });
+    const result = await backfill(token, chatId, day, input);
+    if (!result.dryRun) revalidatePath("/orders");
+    return NextResponse.json(result);
   }
 
   return NextResponse.json({ error: "Unknown action." }, { status: 400 });
