@@ -5,6 +5,7 @@ import { deliveryFormat } from "./export";
 import { ORDER_TYPES, orderProblems, type OrderProblem, type OrderType } from "./rules";
 import { BusyError, SoldOutError, mergeLines, orderTransaction, returnStock, takeStock } from "./stock";
 import { addCommission, removeCommission } from "./commission";
+import { syncSale } from "./sales";
 
 // Everything that creates or changes an order goes through this file. Pages,
 // server actions and the Telegram webhook are thin callers: they check who is
@@ -300,6 +301,8 @@ function runStatusChange(orderId: string, next: StaffStatus): Promise<StatusResu
     }
     // A cancelled or returned order no longer earns its commission.
     if (closing) await removeCommission(tx, orderId);
+    // ...and no longer counts in Money, if it had been sent out.
+    await syncSale(tx, orderId);
     return { ok: true, telegram: telegramRef(order) };
   });
 }
@@ -451,6 +454,8 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
           else if (delta < 0) await returnStock(tx, orderId, [{ productVariantId: id, qty: -delta }], ref);
         }
       }
+      // Money last, after the stock: every flow touches them in that order.
+      await syncSale(tx, orderId, user.id);
       return { ok: true, changes, wasExported: order.exportedAt !== null };
     });
   } catch (e) {
@@ -621,6 +626,7 @@ export async function returnPart(
       if (newTotal !== null && newTotal !== order.total) {
         changes.push({ field: PART_RETURN_PRICE, from: String(order.total), to: String(newTotal) });
         await tx.order.update({ where: { id: orderId }, data: { total: newTotal, ...split(newTotal) } });
+        await syncSale(tx, orderId, user.id);
       }
       await tx.orderChange.create({ data: { orderId, userId: user.id, userName: user.name, changes } });
       return { ok: true };

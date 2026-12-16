@@ -1,7 +1,7 @@
 // 1,000 random order scenarios against the local database, checking after
 // every batch that stock and orders still agree.
 //
-//   npx tsx tests/orders/stress.ts [seed]
+//   npx tsx tests/orders/stress.ts [seed] [rounds]   (10 scenarios a round, 100 rounds by default)
 //
 // It refuses to run against anything but a local database, and works only on
 // products it creates itself (named "FUZZ …"), which it removes at the end.
@@ -10,6 +10,8 @@ import { prisma } from "@/lib/prisma";
 import { boxyFormat, buildDeliveryFile, primeFormat } from "@/lib/orders/export";
 import { orderProblems } from "@/lib/orders/rules";
 import { changeStatus, confirmDraft, editOrder, createDraft, returnPart, type DraftInput } from "@/lib/orders/service";
+import { claimForExport } from "@/lib/orders/sales";
+import { BusyError } from "@/lib/orders/stock";
 
 const url = process.env.DATABASE_URL ?? "";
 if (!/@(localhost|127\.0\.0\.1)[:/]/.test(url)) {
@@ -29,6 +31,11 @@ const rnd = () => {
   seed = (seed * 1664525 + 1013904223) % 4294967296;
   return seed / 4294967296;
 };
+const ROUNDS = Number(process.argv[3] ?? 100);
+if (!Number.isInteger(ROUNDS) || ROUNDS < 1) {
+  console.error("Rounds must be a whole number.");
+  process.exit(2);
+}
 const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
 const int = (lo: number, hi: number) => lo + Math.floor(rnd() * (hi - lo + 1));
 
@@ -82,10 +89,29 @@ async function main() {
   const count: Record<string, number> = {};
   const tally = (k: string) => (count[k] = (count[k] ?? 0) + 1);
 
-  for (let round = 0; round < 100; round++) {
-    // Ten scenarios run at the same moment, to provoke races.
-    await Promise.all(
-      Array.from({ length: 10 }, async () => {
+  // Sending orders out enters them in Money. Being told "busy" is allowed; anything else is not.
+  const exportNow = async (ids: string[]) => {
+    try {
+      await claimForExport(ids, user.id);
+    } catch (e) {
+      if (!(e instanceof BusyError)) throw e;
+    }
+  };
+  const exportAll = async () => exportNow((await prisma.order.findMany({ where: { telegramChatId: CHAT, status: "CONFIRMED", exportedAt: null }, select: { id: true } })).map((o) => o.id));
+  let exported = 0;
+
+  for (let round = 0; round < ROUNDS; round++) {
+    // Every so often everything still open comes back, so the shelf never runs dry.
+    if (round % 15 === 14) {
+      const open = await prisma.order.findMany({ where: { telegramChatId: CHAT, status: "CONFIRMED" }, select: { id: true } });
+      for (const o of open) await changeStatus(o.id, pick(["CANCELLED", "RETURNED"] as const));
+    }
+    // Ten scenarios run at the same moment, to provoke races, while two
+    // people press Export in the middle of them.
+    await Promise.all([
+      exportAll(),
+      exportAll(),
+      ...Array.from({ length: 10 }, async () => {
         scenarios++;
         const kind = pick(["confirm", "confirm", "confirm", "double-confirm", "bad", "duplicate", "cancel", "double-cancel", "oversell", "draft-cancel", "edit", "edit", "edit-race", "edit-bad", "part", "part", "part-race"]);
         tally(kind);
@@ -142,6 +168,11 @@ async function main() {
 
         const res = await confirmDraft(id, { ...goodFields, price: int(5, 90) * 1000, items }, user.id);
         if (!res.ok) return; // legitimately sold out
+        // Half of them have already gone out in a file before anything else happens.
+        if (rnd() < 0.5) {
+          await exportNow([id]);
+          exported++;
+        }
         if (kind === "edit" || kind === "edit-race" || kind === "edit-bad") {
           const who = { id: user.id, name: "stress" };
           const before = await prisma.order.findUniqueOrThrow({ where: { id }, select: { number: true, total: true, phone: true } });
@@ -224,7 +255,28 @@ async function main() {
           if (back.ok) fail("a cancelled order was re-opened after its stock went back");
         }
       }),
-    );
+    ]);
+
+    // --- Money must agree with the orders after every round -----------------
+    const sold = ["CONFIRMED", "SHIPPED", "DELIVERED"];
+    const mine = await prisma.order.findMany({ where: { telegramChatId: CHAT, OR: [{ salesEntryId: { not: null } }, { exportedAt: { not: null } }, { salesAmount: { not: 0 } }] }, select: { number: true, status: true, subtotal: true, total: true, deliveryFee: true, salesAmount: true, salesEntryId: true } });
+    const perEntry = new Map<string, number>();
+    for (const o of mine) {
+      const want = sold.includes(o.status) ? o.subtotal : 0;
+      if (o.salesAmount !== want) fail(`round ${round}: order ${o.number} (${o.status}) holds ${o.salesAmount} in Money, should be ${want}`);
+      if (want && want !== o.total - o.deliveryFee) fail(`order ${o.number}: Money amount is not total less delivery`);
+      if (o.salesAmount && !o.salesEntryId) fail(`order ${o.number} counts money with no Money row`);
+      if (o.salesEntryId) perEntry.set(o.salesEntryId, (perEntry.get(o.salesEntryId) ?? 0) + o.salesAmount);
+    }
+    const rows = await prisma.moneyEntry.findMany({ where: { id: { in: [...perEntry.keys()] } }, select: { id: true, amount: true, deletedAt: true, direction: true, note: true } });
+    if (rows.length !== perEntry.size) fail("an order points at a Money row that does not exist");
+    for (const r of rows) {
+      const sum = perEntry.get(r.id) ?? 0;
+      if (r.direction !== "IN") fail("a sales row is not money in");
+      if (r.deletedAt ? sum !== 0 : r.amount !== sum) fail(`round ${round}: Money row holds ${r.deletedAt ? "nothing (removed)" : r.amount}, its orders add up to ${sum}`);
+      if (!r.deletedAt && sum === 0) fail("an empty sales row was left in Money");
+    }
+    if (rows.filter((r) => !r.deletedAt).length > 1) fail("more than one open sales row for the same day");
 
     // --- the books must balance after every round ---------------------------
     const [variants, held] = await Promise.all([
@@ -276,15 +328,17 @@ async function main() {
 
   await cleanup();
   console.log(`scenarios: ${scenarios}`, JSON.stringify(count));
-  console.log(`confirmed orders checked in export: ${confirmed.length}`);
+  console.log(`confirmed orders checked in export: ${confirmed.length}; sent out one by one: ${exported}`);
   if (failures.length) {
     console.log(`FAILED (${failures.length}):`);
     for (const f of failures) console.log(" -", f);
     process.exitCode = 1;
-  } else console.log("PASS: stock, history, order states and export all agree.");
+  } else console.log("PASS: stock, history, order states, export and Money all agree.");
 }
 
 async function cleanup() {
+  const rows = await prisma.order.findMany({ where: { telegramChatId: CHAT, salesEntryId: { not: null } }, select: { salesEntryId: true }, distinct: ["salesEntryId"] });
+  await prisma.moneyEntry.deleteMany({ where: { id: { in: rows.map((r) => r.salesEntryId!) }, autoKey: { startsWith: "sales:" } } });
   await prisma.order.deleteMany({ where: { telegramChatId: CHAT } });
   await prisma.product.deleteMany({ where: { name: { startsWith: "FUZZ product" } } });
   await prisma.category.deleteMany({ where: { name: { startsWith: "FUZZ " } } });

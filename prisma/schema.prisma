@@ -337,6 +337,10 @@ model Order {
   sender            String?
   // The Money row this order added its commission to, while it counts.
   commissionEntryId String?
+  // The Money row ("money in") this order's sale is part of, from its first
+  // export on, and how much of that row is this order's right now.
+  salesEntryId      String?
+  salesAmount       Int     @default(0)
   /// What the AI read from the message: [{asked, productId, variantId, size, qty}]. A suggestion for the reviewer, never used on its own.
   aiPicks           Json?
   /// The AI confirmed this order by itself and no person has checked it yet.
@@ -358,6 +362,7 @@ model Order {
   @@index([createdAt])
   @@index([status, createdAt])
   @@index([phone, createdAt])
+  @@index([salesEntryId])
 }
 
 // A line of an order. Name, size and price are copied in, so the order still

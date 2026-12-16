@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiRole } from "@/lib/rbac";
 import { buildDeliveryFile, deliveryFormat, type DeliveryFormat, type ExportResult } from "@/lib/orders/export";
+import { claimForExport } from "@/lib/orders/sales";
+import { BusyError } from "@/lib/orders/stock";
 
 // POST /api/orders/export  (optional ?format=<id> when more than one company is offered)
 // Downloads confirmed orders that have not gone out yet, and marks the ones
@@ -41,20 +43,18 @@ export async function POST(req: Request) {
   }
 
   // Claim first, then write only what was claimed. If two people export at the
-  // same moment, each order lands in exactly one of the two files.
-  const now = new Date();
-  await prisma.order.updateMany({
-    where: { id: { in: file.includedIds }, exportedAt: null },
-    data: { exportedAt: now },
-  });
-  const mine = new Set(
-    (
-      await prisma.order.findMany({
-        where: { id: { in: file.includedIds }, exportedAt: now },
-        select: { id: true },
-      })
-    ).map((o) => o.id),
-  );
+  // same moment, each order lands in exactly one of the two files. The same
+  // step enters the claimed orders in Money.
+  let now: Date;
+  let mine: Set<string>;
+  try {
+    const done = await claimForExport(file.includedIds, gate.user.id);
+    now = done.at;
+    mine = new Set(done.ids);
+  } catch (e) {
+    if (e instanceof BusyError) return NextResponse.json({ error: "Someone else is changing these orders. Try again in a moment." }, { status: 409 });
+    throw e;
+  }
   const claimed = buildDeliveryFile(orders.filter((o) => mine.has(o.id)), format);
   if (claimed.includedIds.length === 0) {
     return NextResponse.json({ error: "Someone else just exported these orders." }, { status: 409 });
