@@ -123,6 +123,9 @@ const askClaude: Ask = async (stock, message) => {
   }
 };
 
+const OUT_OF_CREDIT = [401, 402, 403];
+class SpentError extends Error {}
+
 /** The same question through OpenRouter. Returns null on any failure. */
 const askOpenRouter: Ask = async (stock, message) => {
   try {
@@ -149,6 +152,8 @@ const askOpenRouter: Ask = async (stock, message) => {
     });
     if (!res.ok) {
       console.error("ai picks: OpenRouter answered", res.status);
+      // Out of credit (402) or the key no longer works (401, 403): this account is finished.
+      if (OUT_OF_CREDIT.includes(res.status)) throw new SpentError();
       return null;
     }
     const data = (await res.json()) as { choices?: { finish_reason?: string; message?: { content?: unknown } }[] };
@@ -162,6 +167,7 @@ const askOpenRouter: Ask = async (stock, message) => {
     const parsed = Answer.safeParse(JSON.parse(text.slice(from, to + 1)));
     return parsed.success ? parsed.data : null;
   } catch (e) {
+    if (e instanceof SpentError) throw e;
     console.error("ai picks failed", e instanceof Error ? e.name : "unknown");
     return null;
   }
@@ -174,7 +180,25 @@ export function aiProvider(): "openrouter" | "anthropic" | null {
   return null;
 }
 export const aiEnabled = () => aiProvider() !== null;
-const askAi: Ask = (stock, message) => (aiProvider() === "openrouter" ? askOpenRouter : askClaude)(stock, message);
+
+/**
+ * OpenRouter's credit is used first. When it has run out, the same question
+ * goes to the Anthropic account instead, if that key is set, so the owner does
+ * not have to switch anything over by hand.
+ */
+export async function firstThenSecond(first: Ask, second: Ask | null, stock: string, message: string) {
+  try {
+    return await first(stock, message);
+  } catch (e) {
+    if (!(e instanceof SpentError)) throw e;
+    return second ? second(stock, message) : null;
+  }
+}
+export const spent = () => new SpentError();
+const askAi: Ask = (stock, message) =>
+  aiProvider() === "openrouter"
+    ? firstThenSecond(askOpenRouter, process.env.ANTHROPIC_API_KEY?.trim() ? askClaude : null, stock, message)
+    : askClaude(stock, message);
 
 /** Read one message against the stock list. Pure but for the one request. */
 export async function readProducts(message: string, catalog: StockProduct[], ask: Ask = askAi): Promise<AiPick[] | null> {
