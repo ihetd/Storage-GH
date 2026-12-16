@@ -172,7 +172,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </span>
           )}
         </nav>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-3 border-t border-edge pt-3">
+        <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-edge pt-3">
+          <form action="/orders" role="search" className="flex min-w-0 items-end gap-2">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="phone-find" className="mb-1 block text-xs font-medium text-cream/60">
+                Find an order by phone (all days)
+              </label>
+              <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="07…" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} sm:w-56`} />
+            </div>
+            <button type="submit" className={btnSecondary}>
+              Find
+            </button>
+          </form>
           <form action="/orders" className="flex items-end gap-2">
             <div>
               <label htmlFor="day-pick" className="mb-1 block text-xs font-medium text-cream/60">
@@ -186,22 +197,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </button>
           </form>
           {day !== today ? (
-            <Link href={href(today)} className={btnSecondary}>
+            <Link href={href(today)} className={`${btnSecondary} sm:ml-auto`}>
               Back to today
             </Link>
           ) : null}
         </div>
-        <form action="/orders" role="search" className="mt-3 flex flex-wrap items-end gap-2 border-t border-edge pt-3">
-          <div className="min-w-0 flex-1 sm:flex-none">
-            <label htmlFor="phone-find" className="mb-1 block text-xs font-medium text-cream/60">
-              Find an order by phone (all days)
-            </label>
-            <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="07…" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} sm:w-56`} />
-          </div>
-          <button type="submit" className={btnSecondary}>
-            Find
-          </button>
-        </form>
       </Card>
 
       {searching ? (
