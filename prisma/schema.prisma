@@ -107,6 +107,9 @@ model Product {
   shopDescription String?
   /// Whole Iraqi dinars.
   price           Int?
+  /// What one piece cost the shop, shipping share included. Whole dinars.
+  /// Only the admin sees it; profit = collected - delivery - cost.
+  costPrice       Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

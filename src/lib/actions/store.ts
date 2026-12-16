@@ -16,6 +16,7 @@ const schema = z.object({
   shopSubtitle: z.string().trim().max(120),
   shopDescription: z.string().trim().max(2000),
   price: z.string().trim().max(12),
+  costPrice: z.string().trim().max(12),
 });
 
 export async function updateStoreListing(formData: FormData): Promise<FormState> {
@@ -28,6 +29,7 @@ export async function updateStoreListing(formData: FormData): Promise<FormState>
     shopSubtitle: formData.get("shopSubtitle") ?? "",
     shopDescription: formData.get("shopDescription") ?? "",
     price: formData.get("price") ?? "",
+    costPrice: formData.get("costPrice") ?? "",
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   const d = parsed.data;
@@ -38,6 +40,10 @@ export async function updateStoreListing(formData: FormData): Promise<FormState>
   if (price !== null && price < 250) return { error: "Price looks too low. Write it in full, e.g. 25000." };
   if (d.shopVisible && price === null) return { error: "Set a price before showing it in the store." };
 
+  const costDigits = westernDigits(d.costPrice).replace(/[,\s]/g, "");
+  if (costDigits !== "" && !/^\d{1,9}$/.test(costDigits)) return { error: "Cost must be a whole number of dinars." };
+  const costPrice = costDigits === "" ? null : Number(costDigits);
+
   await prisma.product.update({
     where: { id: d.id },
     data: {
@@ -46,6 +52,7 @@ export async function updateStoreListing(formData: FormData): Promise<FormState>
       shopSubtitle: d.shopSubtitle || null,
       shopDescription: d.shopDescription || null,
       price,
+      costPrice,
     },
   });
 

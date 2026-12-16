@@ -80,6 +80,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                 <th className="hidden px-4 py-2 font-medium sm:table-cell">Category</th>
                 <th className="hidden px-4 py-2 font-medium sm:table-cell">Variants</th>
                 <th className="px-4 py-2 font-medium"><span className="sm:hidden">Stock</span><span className="hidden sm:inline">Total stock</span></th>
+                <th className="hidden px-4 py-2 font-medium sm:table-cell">Cost</th>
                 <th className="px-4 py-2" />
               </tr>
             </thead>
@@ -102,6 +103,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                       {p.variants.length}
                     </td>
                     <td className="px-4 py-3 tabular-nums text-cream/60">{total}</td>
+                    <td className="hidden px-4 py-3 tabular-nums text-cream/60 sm:table-cell">{p.costPrice === null ? "" : p.costPrice.toLocaleString("en-US")}</td>
                     <td className="py-2 pl-1 pr-2 text-right sm:px-4 sm:py-3">
                       <span className="inline-flex items-center gap-1 sm:gap-3">
                         <Link
