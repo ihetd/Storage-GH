@@ -77,8 +77,8 @@ export function ExportButton({
         </button>
       </div>
       {last ? (
-        <button type="button" disabled={busy} onClick={() => run(last.at)} className="inline-flex min-h-11 items-center text-xs text-olive underline underline-offset-4 sm:min-h-0">
-          Download the last file again ({last.count === 1 ? "1 order" : `${last.count} orders`}, {last.label})
+        <button type="button" disabled={busy} onClick={() => run(last.at)} title={`Download the last file again, ${last.label}`} className="inline-flex min-h-11 items-center text-xs text-olive underline underline-offset-4 sm:min-h-0">
+          Last file ({last.count})
         </button>
       ) : null}
       <p aria-live="polite" className="text-xs text-olive empty:hidden">
