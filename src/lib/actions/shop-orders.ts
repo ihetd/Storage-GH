@@ -58,7 +58,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
   const variants = await prisma.productVariant.findMany({
     where: {
       id: { in: [...wanted.keys()] },
-      product: { shopVisible: true, scheduled: false, price: { not: null } },
+      product: { shopVisible: true, scheduled: false, archived: false, price: { not: null } },
     },
     select: {
       id: true,

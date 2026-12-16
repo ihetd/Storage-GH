@@ -3,15 +3,21 @@ import { prisma } from "@/lib/prisma";
 import { requireRole } from "@/lib/rbac";
 import { Card, EmptyState, PageHeader, btnPrimary, btnSecondary } from "@/components/ui";
 import { DeleteButton } from "@/components/delete-button";
-import { deleteProduct } from "@/lib/actions/products";
+import { archiveProduct, deleteProduct, restoreProduct } from "@/lib/actions/products";
+import { RowAction } from "./row-action";
 
 export const metadata = { title: "Products · Dashboard" };
 
-export default async function ProductsPage() {
+export default async function ProductsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   await requireRole(["ADMIN"]);
+  const archived = (await searchParams).show === "archived";
 
+  const [archivedCount, activeCount] = await Promise.all([
+    prisma.product.count({ where: { scheduled: false, archived: true } }),
+    prisma.product.count({ where: { scheduled: false, archived: false } }),
+  ]);
   const products = await prisma.product.findMany({
-    where: { scheduled: false },
+    where: { scheduled: false, archived },
     orderBy: { createdAt: "desc" },
     include: {
       category: true,
@@ -36,7 +42,31 @@ export default async function ProductsPage() {
         }
       />
 
-      {products.length === 0 ? (
+      {/* Active products, or the archive: kept, but off every working screen. */}
+      <nav aria-label="Product lists" className="mb-4 flex flex-wrap gap-1.5">
+        {[
+          { href: "/dashboard/products", label: `In use ${activeCount}`, on: !archived },
+          { href: "/dashboard/products?show=archived", label: `Archived ${archivedCount}`, on: archived },
+        ].map((t) => (
+          <Link
+            key={t.href}
+            href={t.href}
+            aria-current={t.on ? "page" : undefined}
+            className="inline-flex min-h-10 items-center rounded-full border border-edge px-4 text-sm text-cream/70 hover:border-gold aria-[current=page]:border-gold aria-[current=page]:bg-raised aria-[current=page]:text-gold"
+          >
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+      {archived ? (
+        <p className="mb-3 text-sm text-cream/60">
+          Archived products keep their sizes, photo and history. They do not show in Stock, Orders or the shop until you restore them.
+        </p>
+      ) : null}
+
+      {products.length === 0 && archived ? (
+        <EmptyState>Nothing is archived.</EmptyState>
+      ) : products.length === 0 ? (
         <EmptyState>
           No products yet.{" "}
           <Link
@@ -86,6 +116,11 @@ export default async function ProductsPage() {
                         >
                           Edit
                         </Link>
+                        {archived ? (
+                          <RowAction action={restoreProduct.bind(null, p.id)} label="Restore" />
+                        ) : (
+                          <RowAction action={archiveProduct.bind(null, p.id)} label="Archive" />
+                        )}
                         <DeleteButton
                           action={deleteProduct.bind(null, p.id)}
                           confirmLabel="Delete product?"

@@ -67,6 +67,7 @@ function parse(formData: FormData): { data?: ParsedInput; error?: string } {
 function revalidate() {
   revalidatePath("/dashboard/scheduled");
   revalidatePath("/dashboard/products");
+  revalidatePath("/orders");
   revalidatePath("/");
 }
 
@@ -263,6 +264,22 @@ export async function receiveScheduledProduct(id: string): Promise<ActionResult>
 export async function unreceiveProduct(id: string): Promise<ActionResult> {
   await requireRole(["ADMIN"]);
   await prisma.product.updateMany({ where: { id, scheduled: false }, data: { scheduled: true } });
+  revalidate();
+  return {};
+}
+
+/** Take a product off every working screen, keeping its sizes, photo and history. */
+export async function archiveProduct(id: string): Promise<ActionResult> {
+  await requireRole(["ADMIN"]);
+  await prisma.product.updateMany({ where: { id }, data: { archived: true, shopVisible: false } });
+  revalidate();
+  return {};
+}
+
+/** Bring an archived product back to the stock screens. */
+export async function restoreProduct(id: string): Promise<ActionResult> {
+  await requireRole(["ADMIN"]);
+  await prisma.product.updateMany({ where: { id }, data: { archived: false } });
   revalidate();
   return {};
 }

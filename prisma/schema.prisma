@@ -93,6 +93,11 @@ model Product {
   // separate table of pending things to copy across later.
   scheduled Boolean  @default(false)
 
+  // An archived product is finished with for now: nothing on the shelf and no
+  // wish to see it. It keeps its sizes, photo and history, and is left out of
+  // the stock screens, the order picker and the shop until it is restored.
+  archived Boolean @default(false)
+
   // Storefront (gymhood.cc). A product is on sale only when shopVisible is set
   // AND it has a price; everything else here is how it reads to a customer.
   // Each colour is its own product, so shopSubtitle carries "fit · colour".
@@ -119,6 +124,7 @@ model Product {
 
   @@unique([shopifyProductId, shopifyOptionValue])
   @@index([categoryId])
+  @@index([archived])
 }
 
 model ProductVariant {
