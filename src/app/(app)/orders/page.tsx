@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/rbac";
 import { dayRange, dayShort, dayTitle, parseDay, shiftDay, shopDay } from "@/lib/orders/days";
 import { DELIVERY_FORMATS } from "@/lib/orders/export";
 import { PROVINCES } from "@/lib/orders/intake";
-import { TELEGRAM_EDIT, TELEGRAM_EDIT_CHECKED, type OrderChangeLine } from "@/lib/orders/service";
+import { PART_RETURN, PART_RETURN_PRICE, TELEGRAM_EDIT, TELEGRAM_EDIT_CHECKED, type OrderChangeLine } from "@/lib/orders/service";
 import { Card, EmptyState, PageHeader, btnSecondary, inputClass } from "@/components/ui";
 import { CatalogProvider } from "./catalog";
 import { DraftCard } from "./draft-card";
@@ -13,6 +13,7 @@ import type { AiPick } from "@/lib/orders/ai-picks";
 import { SendAgain } from "./send-again";
 import { TelegramEdited } from "./telegram-edit";
 import { AiConfirmed } from "./ai-confirmed";
+import { PartReturn } from "./part-return";
 import { ExportButton } from "./export-button";
 import { OrderEdit } from "./order-edit";
 import { OrderStatus } from "./order-status";
@@ -40,7 +41,13 @@ const REAL_ORDER: Prisma.OrderWhereInput = { NOT: { status: "CANCELLED", stockTa
 const SHOWS = ["all", "waiting", "confirmed"] as const;
 type Show = (typeof SHOWS)[number];
 
-export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ day?: string; show?: string }> }) {
+/** The digits of a typed phone, as phones are stored (07XXXXXXXXX). */
+function phoneDigits(typed: string | undefined): string {
+  const digits = (typed ?? "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/\D/g, "");
+  return digits.replace(/^(00964|964)/, "0").slice(0, 15);
+}
+
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<{ day?: string; show?: string; phone?: string }> }) {
   await requireRole(["ADMIN", "EDITOR"]);
   const params = await searchParams;
   const today = shopDay();
@@ -49,12 +56,16 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
   const day = asked && asked <= today ? asked : today;
   const show: Show = (SHOWS as readonly string[]).includes(params.show ?? "") ? (params.show as Show) : "all";
   const { from, to } = dayRange(day);
+  // Finding an order by its phone looks through every day, not only this one.
+  // The digits may be any part of the number, typed with Arabic or Latin digits.
+  const phone = phoneDigits(params.phone);
+  const searching = phone.length >= 4;
 
   const [dayOrders, byStatus, waitingDays, products, waitingExport, lastExported] = await Promise.all([
     prisma.order.findMany({
-      where: { createdAt: { gte: from, lt: to }, ...REAL_ORDER },
+      where: searching ? { OR: [{ phone: { contains: phone } }, { phone2: { contains: phone } }], ...REAL_ORDER } : { createdAt: { gte: from, lt: to }, ...REAL_ORDER },
       orderBy: { createdAt: "asc" },
-      take: 400,
+      take: searching ? 60 : 400,
       include: {
         items: { orderBy: { title: "asc" }, include: { productVariant: { select: { productId: true } } } },
         changes: { orderBy: { createdAt: "desc" } },
@@ -180,12 +191,36 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
             </Link>
           ) : null}
         </div>
+        <form action="/orders" role="search" className="mt-3 flex flex-wrap items-end gap-2 border-t border-edge pt-3">
+          <div className="min-w-0 flex-1 sm:flex-none">
+            <label htmlFor="phone-find" className="mb-1 block text-xs font-medium text-cream/60">
+              Find an order by phone (all days)
+            </label>
+            <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="07…" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} sm:w-56`} />
+          </div>
+          <button type="submit" className={btnSecondary}>
+            Find
+          </button>
+        </form>
       </Card>
+
+      {searching ? (
+        <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/50 bg-raised px-4 py-3 text-sm text-cream">
+          <p>
+            {dayOrders.length === 0 ? "No order has" : dayOrders.length === 1 ? "1 order has" : `${dayOrders.length} orders have`} a phone containing{" "}
+            <strong className="tabular-nums text-gold">{phone}</strong>, from all days.
+            {dayOrders.length === 60 ? " Showing the first 60; type more digits." : ""}
+          </p>
+          <Link href={href(day)} className={btnSecondary}>
+            Back to the day
+          </Link>
+        </div>
+      ) : null}
 
       {/* --- the numbers --- */}
       <dl className="mb-2 grid grid-cols-3 gap-3">
         {[
-          { label: "Orders this day", n: dayOrders.length, tone: "text-cream" },
+          { label: searching ? "Orders found" : "Orders this day", n: dayOrders.length, tone: "text-cream" },
           { label: "Confirmed", n: confirmed.length, tone: "text-ok" },
           { label: "Not confirmed", n: waiting.length, tone: waiting.length ? "text-warn-soft" : "text-cream" },
         ].map((t) => (
@@ -285,7 +320,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     }}
                   />
                 ) : (
-                  <OrderCard key={o.id} o={o} />
+                  <OrderCard key={o.id} o={o} dated={searching} />
                 ),
               )}
             </div>
@@ -308,7 +343,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           ) : (
             <div className="space-y-4">
               {confirmed.map((o) => (
-                <OrderCard key={o.id} o={o} />
+                <OrderCard key={o.id} o={o} dated={searching} />
               ))}
             </div>
           )}
@@ -322,7 +357,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </h2>
           <div className="space-y-4">
             {closed.map((o) => (
-              <OrderCard key={o.id} o={o} />
+              <OrderCard key={o.id} o={o} dated={searching} />
             ))}
           </div>
         </section>
@@ -335,11 +370,11 @@ type FullOrder = Prisma.OrderGetPayload<{
   include: { items: { include: { productVariant: { select: { productId: true } } } }; changes: true };
 }>;
 
-function OrderCard({ o }: { o: FullOrder }) {
+function OrderCard({ o, dated = false }: { o: FullOrder; dated?: boolean }) {
   const open = !o.stockReturned && groupOf(o.status) !== "closed";
   const linesOf = (ch: (typeof o.changes)[number]) => ch.changes as OrderChangeLine[];
   // Notes about the Telegram message are not changes to the order itself.
-  const isNote = (ch: (typeof o.changes)[number]) => linesOf(ch).every((l) => l.field === TELEGRAM_EDIT || l.field === TELEGRAM_EDIT_CHECKED);
+  const isNote = (ch: (typeof o.changes)[number]) => linesOf(ch).every((l) => l.field === TELEGRAM_EDIT || l.field === TELEGRAM_EDIT_CHECKED || l.field === PART_RETURN || l.field === PART_RETURN_PRICE);
   const lastChange = o.changes.find((ch) => !isNote(ch))?.createdAt ?? null;
   const telegramEdit = o.changes[0] ? linesOf(o.changes[0]).find((l) => l.field === TELEGRAM_EDIT) : undefined;
   const changedAfterExport = o.exportedAt !== null && lastChange !== null && lastChange > o.exportedAt;
@@ -382,7 +417,7 @@ function OrderCard({ o }: { o: FullOrder }) {
             </p>
           ) : null}
           <p className="mt-1 text-xs text-olive">
-            {clock(o.createdAt)}
+            {dated ? when(o.createdAt) : clock(o.createdAt)}
             {o.exportedAt ? ` · sent to delivery ${when(o.exportedAt)}` : ""}
           </p>
           {changedAfterExport ? (
@@ -410,6 +445,14 @@ function OrderCard({ o }: { o: FullOrder }) {
         <span>Collect on delivery</span>
         <span className="tabular-nums">{iqd(o.total)}</span>
       </p>
+      {o.deliveryFee > 0 ? (
+        <p className="mt-1 flex justify-between text-xs text-olive">
+          <span>Products {iqd(o.subtotal)} + delivery {iqd(o.deliveryFee)}</span>
+        </p>
+      ) : null}
+      {open && CONFIRMED.includes(o.status) && o.items.reduce((a, i) => a + i.qty, 0) > 1 ? (
+        <PartReturn id={o.id} total={o.total} items={o.items.map((i) => ({ id: i.id, name: `${i.title}${i.subtitle ? ` · ${i.subtitle}` : ""} · ${i.size}`, qty: i.qty }))} />
+      ) : null}
 
       {o.changes.length > 0 ? (
         <details className="mt-3 border-t border-edge pt-3 text-sm">
