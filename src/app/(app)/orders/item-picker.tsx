@@ -1,9 +1,18 @@
 "use client";
 
 import { btnSecondary, inputClass } from "@/components/ui";
-import { useCatalog } from "./catalog";
+import { closestProducts, colourMarks, sameSize, withColour } from "@/lib/orders/suggest";
+import { useCatalog, type CatalogProduct } from "./catalog";
 
-export type Line = { key: number; productId: string; variantId: string; qty: number };
+export type Line = {
+  key: number;
+  productId: string;
+  variantId: string;
+  qty: number;
+  /** What the message called this product, and the size it gave, when the row came from a message. */
+  asked?: string;
+  size?: string | null;
+};
 
 export const emptyLine = (key: number): Line => ({ key, productId: "", variantId: "", qty: 1 });
 export const pickedItems = (lines: Line[]) => lines.filter((l) => l.variantId).map((l) => ({ variantId: l.variantId, qty: l.qty }));
@@ -24,23 +33,63 @@ export function ItemPicker({
 }) {
   const { catalog } = useCatalog();
   const update = (key: number, patch: Partial<Line>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+  // Choosing a product also sets the size the message asked for, when that size is on the shelf.
+  const choose = (l: Line, product: CatalogProduct | undefined) => {
+    const wanted = l.size ? product?.variants.find((v) => sameSize(v.label, l.size!) && v.quantity + (held[v.id] ?? 0) >= 1) : undefined;
+    update(l.key, { productId: product?.id ?? "", variantId: wanted?.id ?? "" });
+  };
 
   return (
     <>
-      {lines.map((l) => {
+      {lines.map((l, n) => {
         const product = catalog.find((p) => p.id === l.productId);
+        const options = l.asked ? closestProducts(l.asked, catalog, 4) : [];
+        const sizeMissing = !!l.size && !!product && !l.variantId;
         return (
-          <div key={l.key} className="grid grid-cols-[1fr_4.5rem_2.75rem] gap-2 sm:grid-cols-[1fr_7rem_4.5rem_2.75rem]">
+          // Each product of the message is its own box, so the rows of a
+          // three-product order cannot be mistaken for one another.
+          <div key={l.key} className={l.asked ? "space-y-2 rounded-lg border border-edge bg-ink/40 p-2.5" : undefined}>
+            {l.asked ? (
+              <div className="space-y-1.5">
+                <p className="text-sm text-cream">
+                  <span className="mr-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-raised px-1 text-[11px] font-semibold text-gold">{n + 1}</span>
+                  <span className="text-xs text-olive">Message says: </span>
+                  <bdi dir="auto" className="font-semibold">
+                    {colourMarks(l.asked)} {l.asked}
+                  </bdi>
+                  {l.size ? <span className="ml-2 rounded bg-raised px-1.5 py-0.5 text-xs font-semibold text-gold">{l.size.toUpperCase()}</span> : null}
+                </p>
+                {options.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {options.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        dir="auto"
+                        aria-pressed={l.productId === p.id}
+                        onClick={() => choose(l, p)}
+                        className="min-h-9 rounded-full border border-edge px-3 py-1 text-xs text-cream hover:border-gold aria-pressed:border-gold aria-pressed:bg-raised aria-pressed:text-gold"
+                      >
+                        {withColour(p.name)}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-warn-soft">No stock name looks like this. Pick it from the list.</p>
+                )}
+              </div>
+            ) : null}
+          <div className="grid grid-cols-[1fr_4.5rem_2.75rem] gap-2 sm:grid-cols-[1fr_7rem_4.5rem_2.75rem]">
             <select
               aria-label="Product"
               value={l.productId}
-              onChange={(e) => update(l.key, { productId: e.target.value, variantId: "" })}
+              onChange={(e) => choose(l, catalog.find((p) => p.id === e.target.value))}
               className={`${inputClass} col-span-full sm:col-span-1`}
             >
               <option value="">Pick a product</option>
               {catalog.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {withColour(p.name)}
                 </option>
               ))}
             </select>
@@ -79,6 +128,8 @@ export function ItemPicker({
             >
               ×
             </button>
+          </div>
+            {sizeMissing ? <p className="text-xs text-warn-soft">Size {l.size!.toUpperCase()} is not on the shelf for this product. Pick another size or product.</p> : null}
           </div>
         );
       })}
