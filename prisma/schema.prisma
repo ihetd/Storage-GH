@@ -334,6 +334,8 @@ model Order {
   sender            String?
   // The Money row this order added its commission to, while it counts.
   commissionEntryId String?
+  /// What the AI read from the message: [{asked, productId, variantId, size, qty}]. A suggestion for the reviewer, never used on its own.
+  aiPicks           Json?
   /// The Telegram message this came from. Unique, so the same message can
   /// never become two orders however often Telegram redelivers it.
   telegramChatId    BigInt?
