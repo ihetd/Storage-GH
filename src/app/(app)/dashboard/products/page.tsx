@@ -74,12 +74,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="hidden sm:table-header-group">
               <tr className="text-left text-xs uppercase tracking-wide text-cream/60">
                 <th className="px-4 py-2 font-medium">Product</th>
                 <th className="hidden px-4 py-2 font-medium sm:table-cell">Category</th>
                 <th className="hidden px-4 py-2 font-medium sm:table-cell">Variants</th>
-                <th className="px-4 py-2 font-medium"><span className="sm:hidden">Stock</span><span className="hidden sm:inline">Total stock</span></th>
+                <th className="px-4 py-2 font-medium">Total stock</th>
                 <th className="hidden px-4 py-2 font-medium sm:table-cell">Cost</th>
                 <th className="px-4 py-2" />
               </tr>
@@ -88,12 +88,12 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
               {products.map((p) => {
                 const total = p.variants.reduce((s, v) => s + v.quantity, 0);
                 return (
-                  <tr key={p.id} className="border-t border-edge/60">
-                    <td className="px-4 py-3 font-medium text-cream">
-                      <span dir="auto" className="break-words">{p.name}</span>
-                      {/* On a phone the category and size count sit under the name. */}
+                  <tr key={p.id} className="block border-t border-edge/60 first:border-t-0 sm:table-row sm:first:border-t">
+                    <td className="block px-4 pt-3 font-medium text-cream sm:table-cell sm:py-3">
+                      <span dir="auto" className="block break-words text-left">{p.name}</span>
+                      {/* On a phone the category, sizes and stock sit under the name. */}
                       <span className="block text-xs font-normal text-cream/60 sm:hidden">
-                        <bdi>{p.category.name}</bdi> · {p.variants.length} {p.variants.length === 1 ? "size" : "sizes"}
+                        <bdi>{p.category.name}</bdi> · {p.variants.length} {p.variants.length === 1 ? "size" : "sizes"} · {total} in stock
                       </span>
                     </td>
                     <td className="hidden px-4 py-3 text-cream/60 sm:table-cell">
@@ -102,10 +102,10 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
                     <td className="hidden px-4 py-3 text-cream/60 sm:table-cell">
                       {p.variants.length}
                     </td>
-                    <td className="px-4 py-3 tabular-nums text-cream/60">{total}</td>
+                    <td className="hidden px-4 py-3 tabular-nums text-cream/60 sm:table-cell">{total}</td>
                     <td className="hidden px-4 py-3 tabular-nums text-cream/60 sm:table-cell">{p.costPrice === null ? "" : p.costPrice.toLocaleString("en-US")}</td>
-                    <td className="py-2 pl-1 pr-2 text-right sm:px-4 sm:py-3">
-                      <span className="inline-flex items-center gap-1 sm:gap-3">
+                    <td className="block px-2 pb-1 sm:table-cell sm:px-4 sm:py-3 sm:text-right">
+                      <span className="inline-flex items-center gap-2 sm:gap-3">
                         <Link
                           href={`/dashboard/products/${p.id}/edit`}
                           className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium text-gold hover:underline sm:min-h-0 sm:px-0 sm:text-xs"

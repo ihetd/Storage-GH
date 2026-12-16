@@ -159,7 +159,7 @@ export default async function DashboardOverview() {
                 >
                   <Link
                     href={`/dashboard/products/${v.product.id}/edit`}
-                    className="min-w-0 truncate py-2 text-cream/85 hover:text-gold sm:py-0"
+                    className="inline-flex min-h-11 min-w-0 items-center truncate text-cream/85 hover:text-gold sm:min-h-0"
                   >
                     <bdi>{v.product.name}</bdi>{" "}
                     <span className="text-cream/65">· <bdi>{v.label}</bdi></span>

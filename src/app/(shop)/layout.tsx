@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 export default function ShopLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div lang="ar" dir="rtl" className="flex min-h-screen flex-col">
+    <div lang="ar" dir="rtl" className="flex min-h-dvh flex-col">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-sm focus:bg-cream focus:px-3 focus:py-2 focus:text-ink"
