@@ -65,7 +65,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       FROM "Order" WHERE status IN ('DRAFT', 'NEW')
       GROUP BY 1 ORDER BY 1 DESC LIMIT 60`,
     prisma.product.findMany({
-      where: { scheduled: false },
+      where: { scheduled: false, archived: false },
       orderBy: { name: "asc" },
       select: {
         id: true,

@@ -152,7 +152,7 @@ export async function confirmDraft(orderId: string, input: ConfirmInput, userId:
   if (governorate === null) return { ok: false, error: "Pick the province from the list." };
 
   const variants = await prisma.productVariant.findMany({
-    where: { id: { in: lines.map((l) => l.productVariantId) }, product: { scheduled: false } },
+    where: { id: { in: lines.map((l) => l.productVariantId) }, product: { scheduled: false, archived: false } },
     select: {
       id: true,
       label: true,
@@ -326,7 +326,7 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
 
   const variants = await prisma.productVariant.findMany({
     where: { id: { in: lines.map((l) => l.productVariantId) } },
-    select: { id: true, label: true, product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, scheduled: true } } },
+    select: { id: true, label: true, product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, scheduled: true, archived: true } } },
   });
   if (variants.length !== lines.length) return { ok: false, error: "A picked product no longer exists. Pick again." };
   const byId = new Map(variants.map((v) => [v.id, v]));
@@ -362,7 +362,8 @@ export async function editOrder(orderId: string, input: EditInput, user: { id: s
       const after = new Map(lines.map((l) => [l.productVariantId, l.qty]));
       const itemsChanged = before.size !== after.size || [...after].some(([id, qty]) => before.get(id) !== qty);
       for (const l of lines) {
-        if (byId.get(l.productVariantId)!.product.scheduled && !before.has(l.productVariantId)) {
+        const p = byId.get(l.productVariantId)!.product;
+        if ((p.scheduled || p.archived) && !before.has(l.productVariantId)) {
           return { ok: false, error: "A picked product is not on sale yet. Pick again." };
         }
       }

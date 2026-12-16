@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 export const DELIVERY_FEE = 5000;
 const NEW_DAYS = 30;
 
-const onSale = { shopVisible: true, scheduled: false, price: { not: null } } as const;
+const onSale = { shopVisible: true, scheduled: false, archived: false, price: { not: null } } as const;
 
 const cardSelect = {
   id: true,

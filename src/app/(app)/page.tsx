@@ -12,7 +12,7 @@ export default async function HomePage() {
     prisma.product.findMany({
       // Scheduled products have been ordered, not received. Showing them here
       // would put stock on the screen that is not in the room.
-      where: { scheduled: false },
+      where: { scheduled: false, archived: false },
       orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
       include: {
         category: { select: { id: true, name: true } },

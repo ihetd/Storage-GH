@@ -40,7 +40,7 @@ export default async function DashboardOverview() {
 
   const [products, categories, templates, employees, recent, lowStock] =
     await Promise.all([
-      prisma.product.count({ where: { scheduled: false } }),
+      prisma.product.count({ where: { scheduled: false, archived: false } }),
       prisma.category.count(),
       prisma.variantTemplate.count(),
       prisma.user.count(),
@@ -57,7 +57,7 @@ export default async function DashboardOverview() {
       prisma.productVariant.findMany({
         // A scheduled product is nought of everything by definition; listing it
         // as low stock would bury the sizes that genuinely need reordering.
-        where: { quantity: { lte: LOW_STOCK_AT }, product: { scheduled: false } },
+        where: { quantity: { lte: LOW_STOCK_AT }, product: { scheduled: false, archived: false } },
         orderBy: [{ quantity: "asc" }, { label: "asc" }],
         take: 8,
         select: {

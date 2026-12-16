@@ -9,7 +9,7 @@ export default async function StorePage() {
   await requireRole(["ADMIN"]);
 
   const products = await prisma.product.findMany({
-    where: { scheduled: false },
+    where: { scheduled: false, archived: false },
     orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
     select: {
       id: true,

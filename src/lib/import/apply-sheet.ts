@@ -177,10 +177,11 @@ export async function applyImport(
         },
         select: { id: true, imageUrl: true },
       });
-    } else if (image) {
+    } else {
+      // A product that turns up in a sheet again is back: take it out of the archive.
       await prisma.product.update({
         where: { id: product.id },
-        data: { imageUrl: image.imageUrl, imageKey: image.imageKey },
+        data: { archived: false, ...(image ? { imageUrl: image.imageUrl, imageKey: image.imageKey } : {}) },
       });
     }
 
