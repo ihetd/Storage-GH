@@ -77,7 +77,7 @@ export function ExportButton({
         </button>
       </div>
       {last ? (
-        <button type="button" disabled={busy} onClick={() => run(last.at)} className="text-xs text-olive underline underline-offset-4">
+        <button type="button" disabled={busy} onClick={() => run(last.at)} className="inline-flex min-h-11 items-center text-xs text-olive underline underline-offset-4 sm:min-h-0">
           Download the last file again ({last.count === 1 ? "1 order" : `${last.count} orders`}, {last.label})
         </button>
       ) : null}

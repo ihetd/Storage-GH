@@ -261,13 +261,13 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       ) : null}
 
       {/* --- filter --- */}
-      <nav aria-label="Show" className="mb-5 flex gap-1 overflow-x-auto border-b border-edge">
+      <nav aria-label="Show" className="mb-5 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-edge [scrollbar-width:none]">
         {tabs.map((t) => (
           <Link
             key={t.id}
             href={href(day, t.id)}
             aria-current={show === t.id ? "page" : undefined}
-            className={`-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-4 py-2 text-sm font-medium ${
+            className={`inline-flex min-h-11 shrink-0 items-center border-b-2 px-4 py-2 text-sm font-medium ${
               show === t.id ? "border-gold text-gold" : "border-transparent text-cream/70 hover:text-cream"
             }`}
           >
@@ -398,11 +398,11 @@ function OrderCard({ o, dated = false }: { o: FullOrder; dated?: boolean }) {
             {o.type !== "DEFAULT" ? <span className="text-sm font-medium text-warn-soft"> · {o.type}</span> : null}
           </h3>
           <p className="mt-1 text-sm text-cream/85">
-            <a className="underline underline-offset-4" href={`tel:${o.phone}`}>
+            <a className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-0" href={`tel:${o.phone}`}>
               {o.phone}
             </a>
             {" · "}
-            <a className="underline underline-offset-4" href={`https://wa.me/964${o.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">
+            <a className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-0" href={`https://wa.me/964${o.phone.slice(1)}`} target="_blank" rel="noopener noreferrer">
               WhatsApp
             </a>
             {o.phone2 ? <> · {o.phone2}</> : null}

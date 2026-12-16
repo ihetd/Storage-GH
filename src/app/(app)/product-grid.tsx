@@ -523,7 +523,7 @@ export function ProductGrid({
                             <div className="flex min-w-0 flex-1 items-center gap-2">
                               <span
                                 className={clsx(
-                                  "text-sm font-medium",
+                                  "w-10 shrink-0 text-sm font-medium",
                                   highlighted ? "text-gold" : "text-cream/85",
                                 )}
                               >
