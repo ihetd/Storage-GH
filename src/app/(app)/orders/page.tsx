@@ -14,6 +14,7 @@ import { SendAgain } from "./send-again";
 import { TelegramEdited } from "./telegram-edit";
 import { AiConfirmed } from "./ai-confirmed";
 import { PartReturn } from "./part-return";
+import { DayJump } from "./day-jump";
 import { ExportButton } from "./export-button";
 import { OrderEdit } from "./order-edit";
 import { OrderStatus } from "./order-status";
@@ -142,7 +143,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     { id: "waiting", label: "Not confirmed", n: waiting.length },
     { id: "confirmed", label: "Confirmed", n: confirmed.length },
   ];
-  const navLink = "inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 py-2 text-sm text-cream/80 hover:bg-raised sm:min-h-0 sm:px-3";
 
   return (
     <CatalogProvider catalog={catalog} provinces={PROVINCES}>
@@ -151,57 +151,42 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         actions={<ExportButton waiting={waitingExport} last={lastFile} companies={DELIVERY_FORMATS.map((f) => ({ id: f.id, name: f.name }))} />}
       />
 
-      {/* --- which day --- */}
-      <Card className="mb-4">
-        <nav aria-label="Day" className="grid grid-cols-[auto_1fr_auto] items-center gap-2">
-          <Link href={href(shiftDay(day, -1))} className={navLink} aria-label={`Previous day, ${dayShort(shiftDay(day, -1))}`}>
-            ← {dayShort(shiftDay(day, -1))}
-          </Link>
-          <h2 className="text-center text-base font-bold text-cream">
-            {dayTitle(day)}
-            {day === today ? <span className="font-medium text-gold"> · Today</span> : null}
-          </h2>
-          {day < today ? (
-            <Link href={href(shiftDay(day, 1))} className={navLink} aria-label={`Next day, ${dayShort(shiftDay(day, 1))}`}>
-              {dayShort(shiftDay(day, 1))} →
-            </Link>
+      {/* --- which day: arrows, the day itself (tap it for the calendar), and the phone search --- */}
+      <nav aria-label="Day" className="mb-3 flex items-center justify-between gap-2">
+        <Link href={href(shiftDay(day, -1))} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-edge text-lg text-cream/80 hover:bg-raised" aria-label={`Previous day, ${dayShort(shiftDay(day, -1))}`}>
+          ←
+        </Link>
+        <div className="min-w-0 text-center">
+          <DayJump day={day} today={today} show={show} title={dayTitle(day)} />
+          {day === today ? (
+            <p className="text-xs text-cream/60">Today</p>
           ) : (
-            <span className={`${navLink} invisible`} aria-hidden="true">
-              {dayShort(day)} →
-            </span>
+            <p className="text-xs">
+              <Link href={href(today)} className="inline-flex min-h-8 items-center text-gold underline underline-offset-4">
+                Back to today
+              </Link>
+            </p>
           )}
-        </nav>
-        <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3 border-t border-edge pt-3">
-          <form action="/orders" role="search" className="flex min-w-0 items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <label htmlFor="phone-find" className="mb-1 block text-xs font-medium text-cream/60">
-                Find by phone
-              </label>
-              <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="07…" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} sm:w-56`} />
-            </div>
-            <button type="submit" className={btnSecondary}>
-              Find
-            </button>
-          </form>
-          <form action="/orders" className="flex items-end gap-2">
-            <div>
-              <label htmlFor="day-pick" className="mb-1 block text-xs font-medium text-cream/60">
-                Go to a day
-              </label>
-              <input id="day-pick" type="date" name="day" defaultValue={day} max={today} required className={`${inputClass} w-auto`} />
-            </div>
-            {show !== "all" ? <input type="hidden" name="show" value={show} /> : null}
-            <button type="submit" className={btnSecondary}>
-              Go
-            </button>
-          </form>
-          {day !== today ? (
-            <Link href={href(today)} className={`${btnSecondary} sm:ml-auto`}>
-              Back to today
-            </Link>
-          ) : null}
         </div>
-      </Card>
+        {day < today ? (
+          <Link href={href(shiftDay(day, 1))} className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-edge text-lg text-cream/80 hover:bg-raised" aria-label={`Next day, ${dayShort(shiftDay(day, 1))}`}>
+            →
+          </Link>
+        ) : (
+          <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-edge text-lg text-cream/80 hover:bg-raised invisible" aria-hidden="true">
+            →
+          </span>
+        )}
+      </nav>
+      <form action="/orders" role="search" className="mb-4 flex gap-2">
+        <label htmlFor="phone-find" className="sr-only">
+          Find an order by phone
+        </label>
+        <input id="phone-find" type="search" name="phone" inputMode="tel" autoComplete="off" placeholder="Find by phone" defaultValue={searching ? phone : ""} minLength={4} required className={`${inputClass} min-w-0 flex-1 sm:max-w-xs`} />
+        <button type="submit" className={btnSecondary}>
+          Find
+        </button>
+      </form>
 
       {searching ? (
         <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-gold/50 bg-raised px-4 py-3 text-sm text-cream">
@@ -215,32 +200,6 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           </Link>
         </div>
       ) : null}
-
-      {/* --- the numbers --- */}
-      <dl className="mb-2 grid grid-cols-3 gap-3">
-        {[
-          { label: searching ? "Orders found" : "Orders this day", n: dayOrders.length, tone: "text-cream" },
-          { label: "Confirmed", n: confirmed.length, tone: "text-ok" },
-          { label: "Not confirmed", n: waiting.length, tone: waiting.length ? "text-warn-soft" : "text-cream" },
-        ].map((t) => (
-          <div key={t.label} className="rounded-2xl border border-edge bg-surface px-4 py-3">
-            <dt className="text-xs font-medium text-cream/60">{t.label}</dt>
-            <dd className={`mt-1 text-3xl font-light leading-none tabular-nums ${t.tone}`}>{t.n}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="mb-4 text-sm text-olive">
-        {closed.length ? `${closed.length} cancelled or returned this day. ` : ""}
-        All days together: <span className="tabular-nums text-cream">{all.total}</span> orders ·{" "}
-        <span className="tabular-nums text-cream">{all.confirmed}</span> confirmed ·{" "}
-        <span className="tabular-nums text-cream">{all.waiting}</span> not confirmed
-        {all.closed ? (
-          <>
-            {" · "}
-            <span className="tabular-nums text-cream">{all.closed}</span> cancelled or returned
-          </>
-        ) : null}
-      </p>
 
       {waitingElsewhere > 0 ? (
         <div role="status" className="mb-4 rounded-xl border border-warn-edge bg-warn-ink/60 px-4 py-3 text-sm text-warn-soft">
