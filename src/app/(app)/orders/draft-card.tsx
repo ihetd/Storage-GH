@@ -1,13 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { confirmOrder, setOrderStatus } from "@/lib/actions/orders";
 import { useFormAction } from "@/lib/use-form-action";
 import { ORDER_TYPES } from "@/lib/orders/rules";
 import { Card, btnDanger, btnPrimary, inputClass } from "@/components/ui";
 import { ItemPicker, emptyLine, pickedItems, type Line } from "./item-picker";
-import { useCatalog } from "./catalog";
-import { closestProducts } from "@/lib/orders/suggest";
+import { askedLines } from "@/lib/orders/suggest";
 
 export type Draft = {
   id: string;
@@ -48,25 +47,17 @@ const small = "mb-1 block text-xs font-medium text-cream/60";
 // fields read from it on the other. Nothing is saved and no stock moves until
 // a person presses Confirm.
 export function DraftCard({ draft }: { draft: Draft }) {
-  const [lines, setLines] = useState<Line[]>([emptyLine(0)]);
+  // One row for each product the message asked for, each with its own suggestions.
+  const [lines, setLines] = useState<Line[]>(() => {
+    const asked = askedLines(draft.productText, draft.note);
+    return asked.length > 0 ? asked.map((a, i) => ({ ...emptyLine(i), asked: a.asked, size: a.size })) : [emptyLine(0)];
+  });
   const { run, pending, error } = useFormAction(confirmOrder);
   const [rejecting, startReject] = useTransition();
   const [rejectError, setRejectError] = useState<string | null>(null);
 
   const priceUnsure = draft.issues.some((i) => i.startsWith("price_"));
   const picked = pickedItems(lines);
-  const { catalog } = useCatalog();
-  const closest = useMemo(() => closestProducts(draft.productText, catalog), [draft.productText, catalog]);
-  // A suggestion fills the first empty row; the size is still chosen by hand.
-  const pickSuggestion = (productId: string) => {
-    const free = lines.find((l) => !l.productId);
-    setLines(
-      free
-        ? lines.map((l) => (l.key === free.key ? { ...l, productId, variantId: "" } : l))
-        : [...lines, { ...emptyLine(Math.max(0, ...lines.map((l) => l.key)) + 1), productId }],
-    );
-  };
-
   return (
     <Card>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -127,25 +118,8 @@ export function DraftCard({ draft }: { draft: Draft }) {
 
           <fieldset className="space-y-2">
             <legend className={small}>
-              Product and size from stock{draft.productText ? <> · message says: <bdi dir="auto" className="text-cream">{draft.productText}</bdi></> : null}
+              Product and size from stock
             </legend>
-            {closest.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-olive">Closest names:</span>
-                {closest.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    dir="auto"
-                    aria-pressed={lines.some((l) => l.productId === p.id)}
-                    onClick={() => pickSuggestion(p.id)}
-                    className="rounded-full border border-edge px-3 py-1 text-xs text-cream hover:border-gold aria-pressed:border-gold aria-pressed:text-gold"
-                  >
-                    {p.name}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             <ItemPicker lines={lines} onChange={setLines} />
           </fieldset>
 
