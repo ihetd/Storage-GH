@@ -134,9 +134,15 @@ export default async function MoneyPage({
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-3">
         <PageHeader title="Money" />
-        <Link href="/money/report" className="mt-1 inline-flex min-h-10 shrink-0 items-center rounded-lg px-3 text-sm font-medium text-gold ring-1 ring-edge hover:bg-raised">
-          Monthly report
-        </Link>
+        <div className="mt-1 flex shrink-0 gap-2">
+          <Link href="/money/profit" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gold ring-1 ring-edge hover:bg-raised">
+            Profit
+          </Link>
+          <Link href="/money/report" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-gold ring-1 ring-edge hover:bg-raised">
+            <span className="sm:hidden">Report</span>
+            <span className="hidden sm:inline">Monthly report</span>
+          </Link>
+        </div>
       </div>
 
       <Card>

@@ -388,6 +388,8 @@ model OrderItem {
   size             String
   price            Int
   qty              Int
+  /// What one piece cost the shop when the line was written. Null = not known.
+  cost             Int?
 
   order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productVariant ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)

@@ -63,7 +63,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     select: {
       id: true,
       label: true,
-      product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true } },
+      product: { select: { name: true, shopTitle: true, shopSubtitle: true, price: true, costPrice: true } },
     },
   });
   if (variants.length !== wanted.size) {
@@ -81,6 +81,7 @@ export async function placeOrder(input: PlaceOrderInput): Promise<PlaceOrderResu
     subtitle: v.product.shopSubtitle,
     size: v.label,
     price: v.product.price ?? 0,
+    cost: v.product.costPrice,
     qty: wanted.get(v.id) ?? 1,
   }));
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
